@@ -105,12 +105,15 @@ const AvaliacoesService = {
   },
 
   async update(id, changes) {
-    const { error } = await window.supabase.from("avaliacoes").update(changes).eq("id", id);
+    const { data, error } = await window.supabase.from("avaliacoes").update(changes).eq("id", id).select("id");
     if (error) throw error;
+    // Sem permissão ou já apagada, o Supabase não dá erro: só não muda nada.
+    if (!data?.length) throw new Error("a nota já não existe ou não tens permissão para a alterar");
   },
 
   async delete(id) {
-    const { error } = await window.supabase.from("avaliacoes").delete().eq("id", id);
+    const { data, error } = await window.supabase.from("avaliacoes").delete().eq("id", id).select("id");
     if (error) throw error;
+    if (!data?.length) throw new Error("a nota já não existe ou não tens permissão para a apagar");
   },
 };

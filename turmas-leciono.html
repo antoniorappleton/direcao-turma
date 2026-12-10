@@ -6,7 +6,7 @@
     <title>Turmas que leciono — Direção de Turma</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
-    <link rel="stylesheet" href="css/notas.css?v=1.2.0" />
+    <link rel="stylesheet" href="css/notas.css?v=1.3.0" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="js/core/config.js"></script>
@@ -20,6 +20,7 @@
     <script src="js/services/alunos.service.js"></script>
     <script src="js/services/professor-turmas.service.js"></script>
     <script src="js/services/avaliacoes.service.js"></script>
+    <script src="js/components/editar-notas.js"></script>
     <script src="js/components/importar-notas.js"></script>
     <script src="js/components/conselho-turma.js"></script>
     <script src="js/components/notas-dashboard.js"></script>
@@ -82,7 +83,8 @@
             <h2>Avaliações das turmas que leciono</h2>
           </div>
           <div class="dt-aval-header-actions">
-            <button type="button" id="lecionoImportarBtn" class="btn btn-primary">Importar notas</button>
+            <button type="button" id="lecionoEditarBtn" class="btn btn-primary">Editar notas</button>
+            <button type="button" id="lecionoImportarBtn" class="btn btn-secondary">Importar notas</button>
             <button type="button" id="lecionoConselhoBtn" class="btn btn-secondary">Conselho de Turma</button>
           </div>
         </div>
@@ -155,7 +157,7 @@
     </main>
 
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.2.0
+      made by antonio.appleton | Departamento de Programação · v1.3.0
     </footer>
 
     <script>
@@ -230,18 +232,26 @@
 
           if (minhasTurmas.length) {
             try {
-              const avaliacoesTodas = await AvaliacoesService.getByTurmas(minhasTurmas.map((t) => t.id));
-              iniciarAvaliacoesLeciono({ minhasTurmas, alunosTodos, avaliacoesTodas });
+              const carregarNotas = () => AvaliacoesService.getByTurmas(minhasTurmas.map((t) => t.id));
+              let avaliacoesTodas = await carregarNotas();
+              const painel = iniciarAvaliacoesLeciono({ minhasTurmas, alunosTodos, avaliacoesTodas });
+              const aoGuardar = async () => {
+                avaliacoesTodas = await carregarNotas();
+                painel.atualizar(avaliacoesTodas);
+              };
+              document.getElementById("lecionoEditarBtn").addEventListener("click", () => {
+                const turmaId = (minhasTurmas.find((t) => avaliacoesTodas.some((a) => a.turma_id === t.id)) || minhasTurmas[0]).id;
+                EditarNotas.abrir({ turmas: minhasTurmas, turmaId, professor, momento: painel.momento(), aoGuardar });
+              });
               document.getElementById("lecionoImportarBtn").addEventListener("click", () =>
-                // Os gráficos são construídos ao abrir a página: depois de guardar, recarrega.
-                ImportarNotas.abrir({ turmas: minhasTurmas, professor, aoGuardar: () => setTimeout(() => location.reload(), 2500) }),
+                ImportarNotas.abrir({ turmas: minhasTurmas, professor, aoGuardar }),
               );
               document.getElementById("lecionoConselhoBtn").addEventListener("click", () => {
                 // Começa pelas turmas do mesmo ano que já têm notas.
                 const comNotas = new Set(avaliacoesTodas.filter((a) => AnaliseNotas.momentoDe(a).formal).map((a) => a.turma_id));
                 const primeira = minhasTurmas.find((t) => comNotas.has(t.id)) || minhasTurmas[0];
                 const iniciais = minhasTurmas.filter((t) => t === primeira || (t.ano === primeira.ano && comNotas.has(t.id)));
-                ConselhoTurma.abrir({ turmas: minhasTurmas, selecionadas: iniciais.map((t) => t.id) });
+                ConselhoTurma.abrir({ turmas: minhasTurmas, selecionadas: iniciais.map((t) => t.id), professor, aoGuardar });
               });
             } catch (avalErr) {
               console.error(avalErr);
@@ -416,11 +426,16 @@
           });
         });
 
-        seletorMomentos.atualizar(avaliacoesTodas);
-        renderTurmasChecklist();
-        renderDisciplinasChecklist();
-        renderAlunosChecklist();
-        renderDashboard();
+        function atualizar(novas) {
+          avaliacoesTodas = novas;
+          seletorMomentos.atualizar(avaliacoesTodas);
+          renderTurmasChecklist();
+          renderDisciplinasChecklist();
+          renderAlunosChecklist();
+          renderDashboard();
+        }
+        atualizar(avaliacoesTodas);
+        return { atualizar, momento: () => seletorMomentos.selecionados().pop()?.id };
       }
 
       if ("serviceWorker" in navigator) {

@@ -220,6 +220,7 @@ const ImportarAvaliacoes = {
             disciplina: nomeBD ?? AnaliseNotas.nomeDisciplina(escolhida),
             valores,
             existente,
+            origem: { linha: ref.linha, campos: col.campos }, // células do ficheiro
             estado: !existente ? "nova" : mudancas.length ? "muda" : "igual",
             linha: {
               aluno_id: aluno.id,

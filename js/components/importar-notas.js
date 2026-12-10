@@ -275,13 +275,16 @@ const ImportarNotas = (() => {
     const sel = porId.get(e.detalhe);
     const det = sel
       ? `<div class="imp-detalhe"><strong>${esc(sel.aluno.nome)} · ${esc(sel.disciplina)}</strong>
-          <span>Nota ${nota(sel.valores.nota) || "—"} · Saber Ser ${nota(sel.valores.saber_ser) || "—"} · Saber Fazer ${nota(sel.valores.saber_fazer) || "—"} · Saber Saber ${nota(sel.valores.saber_saber) || "—"}</span>
+          <div class="imp-editar">${[["nota", "Nota"], ["saber_ser", "Saber Ser"], ["saber_fazer", "Saber Fazer"], ["saber_saber", "Saber Saber"]]
+            .filter(([c]) => c in sel.origem.campos)
+            .map(([c, r]) => `<label><span>${r}</span><input class="form-control" inputmode="decimal" autocomplete="off" data-campo="valor" data-chave="${c}" value="${nota(sel.valores[c])}" /></label>`)
+            .join("")}</div>
           ${sel.estado === "muda" ? `<span>Muda: ${Object.keys(sel.alteracoes).map((c) => ({ nota: "nota", saber_ser: "Saber Ser", saber_fazer: "Saber Fazer", saber_saber: "Saber Saber", observacao: "comentário" })[c]).join(", ")}.</span>` : ""}
           ${sel.valores.observacao ? `<p>${esc(sel.valores.observacao)}</p>` : ""}</div>`
       : "";
 
     return `${mapa}${htmlAvisos()}
-      ${alunosFich.length ? `<div class="imp-legenda"><span><i class="imp-nova"></i>Nova</span><span><i class="imp-muda"></i>Muda</span><span><i class="imp-igual"></i>Já guardada</span><span><i class="imp-coment"></i>Com comentário</span><span class="imp-suave">Clica numa nota para ver os detalhes; tira o visto para não importar.</span></div>${tabela}${det}` : ""}
+      ${alunosFich.length ? `<div class="imp-legenda"><span><i class="imp-nova"></i>Nova</span><span><i class="imp-muda"></i>Muda</span><span><i class="imp-igual"></i>Já guardada</span><span><i class="imp-coment"></i>Com comentário</span><span class="imp-suave">Clica numa nota para a ver ou corrigir; tira o visto para não importar.</span></div>${tabela}${det}` : ""}
       ${vazias.length ? `<p class="nt-nota">Sem notas no ficheiro: ${vazias.map(esc).join(", ")}.</p>` : ""}`;
   }
 
@@ -332,6 +335,18 @@ const ImportarNotas = (() => {
       ev.target.value = "";
     } else if (campo === "data") {
       e.data = ev.target.value || todayIso();
+      recalcular();
+    } else if (campo === "valor") {
+      // Corrigir uma nota do ficheiro antes de a guardar.
+      const texto = ev.target.value.trim();
+      const n = ImportarAvaliacoes.numero(texto);
+      const r = e.resultado.registos.find((x) => x.id === e.detalhe);
+      if (texto && !(n >= 0 && n <= 20)) {
+        alert(`"${texto}" não é uma nota entre 0 e 20.`);
+        ev.target.value = nota(r.valores[chave]);
+        return;
+      }
+      r.origem.linha[r.origem.campos[chave]] = texto ? n : null;
       recalcular();
     } else if (campo === "disciplina") {
       e.disciplinas.set(chave, ev.target.value.trim());

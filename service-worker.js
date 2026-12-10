@@ -1,4 +1,4 @@
-const CACHE_NAME = "direcao-turma-v52";
+const CACHE_NAME = "direcao-turma-v53";
 const PRECACHE = [
   "./",
   "index.html",
@@ -10,7 +10,7 @@ const PRECACHE = [
   "turmas-leciono.html",
   "perfil.html",
   "css/styles.css?v=1.1.22",
-  "css/notas.css?v=1.2.0",
+  "css/notas.css?v=1.3.0",
   "js/core/config.js",
   "js/core/session.js",
   "js/core/auth.js",
@@ -31,6 +31,7 @@ const PRECACHE = [
   "js/utils/dates.js",
   "js/utils/analise-notas.js",
   "js/utils/importar-avaliacoes.js",
+  "js/components/editar-notas.js",
   "js/components/importar-notas.js",
   "js/components/notas-dashboard.js",
   "js/components/conselho-turma.js",

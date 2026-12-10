@@ -71,3 +71,26 @@
 .ct-palco { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; background: #10142f; cursor: pointer; }
 .ct-palco .ct-slide { width: min(100vw, 177.78vh); }
 .ct-palco-num { position: absolute; right: 14px; bottom: 10px; padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.4); color: #fff; font-size: 12px; }
+
+/* --- Editar notas -------------------------------------------------------- */
+.ed-celula { display: flex; align-items: center; justify-content: center; }
+.ed-nota { width: 52px; padding: 8px 4px; border: 1px solid var(--surface-border); border-radius: var(--radius-sm); background: none; color: var(--text-main); font: inherit; text-align: center; font-variant-numeric: tabular-nums; }
+.ed-nota.nt-neg { color: var(--error); font-weight: 700; }
+.ed-nota:hover { border-color: var(--primary); }
+.ed-nota:focus { outline: 2px solid var(--primary); background: var(--surface); }
+.ed-mudou, .ed-mudou:focus { background: var(--warning-light); }
+.ed-erro, .ed-erro:focus { border-color: var(--error); background: var(--error-light); outline-color: var(--error); }
+.imp-pauta td button.ed-mais { width: auto; min-width: 24px; padding: 8px 4px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: 11px; }
+.ed-outros { margin-bottom: 14px; }
+.ed-outros summary { margin-bottom: 12px; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ed-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed-apagar { margin-left: auto; color: var(--error); }
+.nt-ed { padding: 3px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.nt-ed:hover, .nt-ed:focus-visible { border-color: var(--primary); background: var(--primary-light); }
+.ed-hist { width: 90px; }
+.imp-editar { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.imp-editar span { display: block; font-size: 11px; color: var(--text-muted); }
+.imp-editar input { width: 90px; }
+@media (max-width: 640px) {
+  .ed-pauta th:first-child, .ed-pauta td:first-child { min-width: 110px !important; max-width: 120px !important; }
+}

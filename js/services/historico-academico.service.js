@@ -1,6 +1,6 @@
 // Camada de serviço — histórico académico de anos letivos anteriores, por
-// aluno/disciplina (ver db/add_historico_disciplinas.sql). Só leitura por
-// agora: a importação/edição deste histórico é feita via SQL, não pela UI.
+// aluno/disciplina (ver db/add_historico_disciplinas.sql). A importação
+// é feita via SQL; as notas podem ser corrigidas na ficha do aluno.
 
 const HistoricoAcademicoService = {
   async getByAluno(alunoId) {
@@ -11,5 +11,11 @@ const HistoricoAcademicoService = {
       .order("ano_letivo", { ascending: false });
     if (error) throw error;
     return data || [];
+  },
+
+  async update(id, changes) {
+    const { data, error } = await window.supabase.from("historico_disciplinas").update(changes).eq("id", id).select("id");
+    if (error) throw error;
+    if (!data?.length) throw new Error("não tens permissão para alterar este histórico");
   },
 };

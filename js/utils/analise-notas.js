@@ -139,7 +139,7 @@ const AnaliseNotas = {
 
   // Tabela "uma linha por disciplina (ou aluno), uma coluna por momento",
   // com a diferença para o momento formal anterior.
-  tabelaEvolucao(avaliacoes, { por, rotulo, titulo }) {
+  tabelaEvolucao(avaliacoes, { por, rotulo, titulo, editavel = false }) {
     const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const momentos = this.momentosPresentes(avaliacoes);
     if (!momentos.length) return '<p class="nt-vazio">Ainda não há notas para mostrar.</p>';
@@ -157,23 +157,26 @@ const AnaliseNotas = {
       chaves.sort((a, b) => ordem.indexOf(nomes.get(a)) - ordem.indexOf(nomes.get(b)));
     }
 
-    const celula = (m, i, filtro) => {
+    // Com `editavel`, cada valor é um botão que abre o editor nesse sítio.
+    const valorHtml = (m, chave, html) =>
+      editavel && chave ? `<button type="button" class="nt-ed" data-ed-momento="${m.id}" data-ed-chave="${esc(chave)}" title="Editar">${html}</button>` : html;
+    const celula = (m, i, filtro, chave) => {
       const valor = this.media([...notas.get(m.id)].filter(([k]) => filtro(k)).map(([, v]) => v));
-      if (valor === null) return '<td class="nt-num nt-vazia">—</td>';
+      if (valor === null) return `<td class="nt-num nt-vazia">${valorHtml(m, chave, "—")}</td>`;
       const anterior = m.formal ? momentos.slice(0, i).filter((x) => x.formal).pop() : null;
       const c = anterior ? this.comparar(notas.get(anterior.id), notas.get(m.id), filtro) : null;
       const delta = c?.n
         ? ` <span class="nt-delta nt-delta--${["desce", "igual", "sobe"][this.sinal(c.delta) + 1]}" title="Face a ${anterior.nome}: ${this.formatar(c.antes)} → ${this.formatar(c.depois)} (só o que tem nota nos dois)">${this.formatarDelta(c.delta, { deMedias: true })}</span>`
         : "";
-      return `<td class="nt-num"><span class="${valor < 10 ? "nt-neg" : ""}">${this.formatar(valor)}</span>${delta}</td>`;
+      return `<td class="nt-num">${valorHtml(m, chave, `<span class="${valor < 10 ? "nt-neg" : ""}">${this.formatar(valor)}</span>`)}${delta}</td>`;
     };
-    const linha = (nome, filtro, classe = "") =>
-      `<tr class="${classe}"><td>${esc(nome)}</td>${momentos.map((m, i) => celula(m, i, filtro)).join("")}</tr>`;
+    const linha = (nome, filtro, classe = "", chave = "") =>
+      `<tr class="${classe}"><td>${esc(nome)}</td>${momentos.map((m, i) => celula(m, i, filtro, chave)).join("")}</tr>`;
 
     return `<div class="nt-scroll"><table class="dt-aval-grid nt-evolucao">
       <thead><tr><th>${esc(titulo)}</th>${momentos.map((m) => `<th class="nt-num">${m.nome}</th>`).join("")}</tr></thead>
-      <tbody>${chaves.map((c) => linha(nomes.get(c), (k) => k.split("|")[parte] === c)).join("")}
+      <tbody>${chaves.map((c) => linha(nomes.get(c), (k) => k.split("|")[parte] === c, "", c)).join("")}
       ${chaves.length > 1 ? linha("Média geral", () => true, "nt-total") : ""}</tbody></table></div>
-      <p class="nt-nota">A diferença compara com a avaliação anterior (intercalar ou final), só onde há nota nas duas.</p>`;
+      <p class="nt-nota">A diferença compara com a avaliação anterior (intercalar ou final), só onde há nota nas duas.${editavel ? " Clica num valor para o editar." : ""}</p>`;
   },
 };
