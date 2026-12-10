@@ -6,7 +6,7 @@
 // em pontos, numa folha de 720×405) e desenhados de duas formas: em HTML
 // (ecrã e PDF) e em PowerPoint editável. Mudar o desenho é só em `slides()`.
 //
-//   ConselhoTurma.abrir({ turmas, selecionadas: [turmaId] })
+//   ConselhoTurma.abrir({ turmas, selecionadas: [turmaId], professor, aoGuardar })
 
 const ConselhoTurma = (() => {
   const PPTX_URL = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js";
@@ -484,6 +484,7 @@ const ConselhoTurma = (() => {
           <div><div class="dt-eyebrow">Avaliações</div><h2 id="ctTitulo" style="margin: 2px 0 0">Conselho de Turma</h2></div>
           <div class="dt-aval-header-actions">
             <button type="button" class="btn btn-primary" data-acao="apresentar">Apresentar</button>
+            <button type="button" class="btn btn-secondary" data-acao="editar">Editar notas</button>
             <button type="button" class="btn btn-secondary" data-acao="pdf">PDF</button>
             <button type="button" class="btn btn-secondary" data-acao="pptx">PowerPoint</button>
             <button type="button" class="icon-btn" data-acao="fechar" title="Fechar" aria-label="Fechar">✕</button>
@@ -499,6 +500,7 @@ const ConselhoTurma = (() => {
       if (!alvo) return;
       const { acao, id } = alvo.dataset;
       if (acao === "fechar") fechar();
+      else if (acao === "editar") editar();
       else if (acao === "apresentar") apresentar();
       else if (acao === "pdf") exportarPdf();
       else if (acao === "pptx") exportarPptx(alvo);
@@ -516,7 +518,7 @@ const ConselhoTurma = (() => {
       if (campo) desenhar();
     });
     window.addEventListener("keydown", (ev) => {
-      if (ev.key !== "Escape" || !raiz.classList.contains("aberto") || aPresentar()) return;
+      if (ev.key !== "Escape" || !raiz.classList.contains("aberto") || aPresentar() || document.querySelector(".ed-overlay.aberto")) return;
       ev.stopImmediatePropagation();
       fechar();
     }, true);
@@ -543,11 +545,34 @@ const ConselhoTurma = (() => {
       : `<p class="nt-vazio">${st.selecionadas.size ? "Ainda não há notas intercalares nem finais para estas turmas. Importa-as primeiro." : "Escolhe pelo menos uma turma."}</p>`;
   }
 
-  async function abrir({ turmas, selecionadas }) {
+  // Corrigir notas sem sair da reunião: ao guardar, os slides refazem-se.
+  function editar() {
+    EditarNotas.abrir({
+      turmas: st.turmas,
+      turmaId: st.turmas.find((t) => st.selecionadas.has(t.id))?.id,
+      professor: st.professor,
+      momento: preparar().alvo?.id,
+      aoGuardar: async () => {
+        await carregar();
+        await st.aoGuardar?.();
+      },
+    });
+  }
+
+  async function carregar() {
+    const este = st;
+    este.alunos = await AlunosService.getByTurmas(este.turmas.map((t) => t.id));
+    este.avaliacoes = await AvaliacoesService.getByAlunos(este.alunos.map((a) => a.id));
+    if (st === este) desenhar();
+  }
+
+  async function abrir({ turmas, selecionadas, professor, aoGuardar }) {
     montar();
     st = {
       turmas: [...turmas].sort((a, b) => a.ano - b.ano || a.nome.localeCompare(b.nome, "pt")),
       selecionadas: new Set(selecionadas),
+      professor,
+      aoGuardar,
       alunos: [],
       avaliacoes: [],
       alvo: null,
@@ -557,11 +582,8 @@ const ConselhoTurma = (() => {
     raiz.querySelector(".dt-aval-body").innerHTML = '<p class="nt-vazio">A carregar as notas…</p>';
     botoesExportar(false);
     raiz.classList.add("aberto");
-    const este = st;
     try {
-      este.alunos = await AlunosService.getByTurmas(turmas.map((t) => t.id));
-      este.avaliacoes = await AvaliacoesService.getByAlunos(este.alunos.map((a) => a.id));
-      if (st === este) desenhar();
+      await carregar();
     } catch (err) {
       console.error(err);
       raiz.querySelector(".dt-aval-body").innerHTML = '<div class="alert alert-error">Não foi possível carregar as notas. Fecha e tenta de novo.</div>';

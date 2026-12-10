@@ -6,7 +6,7 @@
     <title>Turma — Direção de Turma</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
-    <link rel="stylesheet" href="css/notas.css?v=1.2.0" />
+    <link rel="stylesheet" href="css/notas.css?v=1.3.0" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="js/core/config.js"></script>
@@ -21,6 +21,7 @@
     <script src="js/services/professor-turmas.service.js"></script>
     <script src="js/services/documentos.service.js"></script>
     <script src="js/services/avaliacoes.service.js"></script>
+    <script src="js/components/editar-notas.js"></script>
     <script src="js/components/importar-notas.js"></script>
     <script src="js/components/conselho-turma.js"></script>
     <script src="js/components/notas-dashboard.js"></script>
@@ -133,7 +134,8 @@
           <div class="dt-aval-header-actions">
             <button id="addAvaliacaoBtn" class="btn btn-secondary">+ Registar avaliação</button>
             <button id="addAvaliacaoLoteBtn" class="btn btn-secondary">+ Registar em lote</button>
-            <button id="importarAvaliacoesBtn" class="btn btn-primary">Importar notas</button>
+            <button id="editarNotasBtn" class="btn btn-primary">Editar notas</button>
+            <button id="importarAvaliacoesBtn" class="btn btn-secondary">Importar notas</button>
             <button id="conselhoTurmaBtn" class="btn btn-secondary">Conselho de Turma</button>
             <button id="exportarRelatorioBtn" class="btn btn-secondary" title="Um relatório por aluno, com os comentários, para o momento escolhido no filtro">Relatórios por aluno</button>
             <button id="closeAvaliacoesBtn" class="icon-btn" title="Fechar" aria-label="Fechar">✕</button>
@@ -399,7 +401,7 @@
     </div>
 
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.2.0
+      made by antonio.appleton | Departamento de Programação · v1.3.0
     </footer>
 
     <script>
@@ -694,6 +696,7 @@
                       </div>
                       <div style="display: flex; align-items: center; gap: 8px">
                         ${badge}
+                        <button class="icon-btn editar-aval-btn" title="Editar avaliação" aria-label="Editar avaliação">✎</button>
                         <button class="icon-btn danger apagar-aval-btn" title="Apagar avaliação">✕</button>
                       </div>
                     </div>`;
@@ -703,11 +706,11 @@
           }
 
           function renderEvolucao() {
-            evolucaoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "disciplina", titulo: "Disciplina" });
+            evolucaoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "disciplina", titulo: "Disciplina", editavel: true });
           }
 
           function renderHistorico() {
-            historicoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "aluno", rotulo: alunoNome, titulo: "Aluno" });
+            historicoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "aluno", rotulo: alunoNome, titulo: "Aluno", editavel: true });
           }
 
           // Só desenha com o separador à vista: o Chart.js precisa de medir a área.
@@ -776,11 +779,29 @@
 
           avaliacoesListEl.addEventListener("click", async (event) => {
             const item = event.target.closest(".admin-list-item[data-id]");
+            if (item && event.target.closest(".editar-aval-btn")) {
+              const avaliacao = avaliacoes.find((a) => a.id === item.dataset.id);
+              EditarNotas.uma({ avaliacao, nome: alunoNome(avaliacao.aluno_id), aoGuardar: carregarAvaliacoes });
+              return;
+            }
             if (!item || !event.target.closest(".apagar-aval-btn")) return;
             if (!confirm("Apagar esta avaliação?")) return;
             await AvaliacoesService.delete(item.dataset.id);
             await carregarAvaliacoes();
           });
+
+          // Editar: a pauta inteira, ou só o que se clicou nas tabelas.
+          function editarNotas(extra = {}) {
+            const momento = extra.momento || seletorMomentos.selecionados().pop()?.id;
+            EditarNotas.abrir({ turmas: [turma], turmaId, professor, aoGuardar: carregarAvaliacoes, alunoId: avalFiltroAlunoEl.value || null, ...extra, momento });
+          }
+          document.getElementById("editarNotasBtn").addEventListener("click", () => editarNotas());
+          [[evolucaoTabelaEl, "disciplina"], [historicoTabelaEl, "alunoId"]].forEach(([el, campo]) =>
+            el.addEventListener("click", (event) => {
+              const alvo = event.target.closest("[data-ed-momento]");
+              if (alvo) editarNotas({ momento: alvo.dataset.edMomento, [campo]: alvo.dataset.edChave });
+            }),
+          );
 
           // Relatório de Avaliação Intercalar — reproduz o modelo em PDF usado
           // pelo colégio (ver "Avaliação Profissional 1.ºPIntercalar.pdf" na
@@ -945,7 +966,7 @@
           }
 
           async function abrirConselho() {
-            ConselhoTurma.abrir({ turmas: await turmasDoAno(), selecionadas: [turmaId] });
+            ConselhoTurma.abrir({ turmas: await turmasDoAno(), selecionadas: [turmaId], professor, aoGuardar: carregarAvaliacoes });
           }
 
           const aoFalhar = (err) => {
