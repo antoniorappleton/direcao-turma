@@ -6,16 +6,23 @@
     <title>Turmas que leciono — Direção de Turma</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
+    <link rel="stylesheet" href="css/notas.css?v=1.2.0" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="js/core/config.js"></script>
     <script src="js/core/session.js"></script>
     <script src="js/core/auth.js"></script>
     <script src="js/core/permissions.js"></script>
+    <script src="js/utils/dates.js"></script>
+    <script src="js/utils/analise-notas.js"></script>
+    <script src="js/utils/importar-avaliacoes.js"></script>
     <script src="js/services/turmas.service.js"></script>
     <script src="js/services/alunos.service.js"></script>
     <script src="js/services/professor-turmas.service.js"></script>
     <script src="js/services/avaliacoes.service.js"></script>
+    <script src="js/components/importar-notas.js"></script>
+    <script src="js/components/conselho-turma.js"></script>
+    <script src="js/components/notas-dashboard.js"></script>
     <script src="js/pwa-install.js"></script>
   </head>
   <body class="dt-workspace dt-dashboard-body">
@@ -74,6 +81,10 @@
             <div class="dt-eyebrow">Avaliações</div>
             <h2>Avaliações das turmas que leciono</h2>
           </div>
+          <div class="dt-aval-header-actions">
+            <button type="button" id="lecionoImportarBtn" class="btn btn-primary">Importar notas</button>
+            <button type="button" id="lecionoConselhoBtn" class="btn btn-secondary">Conselho de Turma</button>
+          </div>
         </div>
 
         <div class="dt-aval-leciono-filtros">
@@ -106,13 +117,8 @@
           </div>
 
           <div class="form-group">
-            <label for="avalLecionoPeriodo">Período</label>
-            <select id="avalLecionoPeriodo" class="form-control">
-              <option value="">Todos os períodos</option>
-              <option value="1">1.º Período</option>
-              <option value="2">2.º Período</option>
-              <option value="3">3.º Período</option>
-            </select>
+            <span class="imp-rotulo">Momentos</span>
+              <div id="avalLecionoMomentos" class="ct-chips" role="group" aria-label="Momentos"></div>
           </div>
         </div>
 
@@ -149,7 +155,7 @@
     </main>
 
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.1.13
+      made by antonio.appleton | Departamento de Programação · v1.2.0
     </footer>
 
     <script>
@@ -226,6 +232,17 @@
             try {
               const avaliacoesTodas = await AvaliacoesService.getByTurmas(minhasTurmas.map((t) => t.id));
               iniciarAvaliacoesLeciono({ minhasTurmas, alunosTodos, avaliacoesTodas });
+              document.getElementById("lecionoImportarBtn").addEventListener("click", () =>
+                // Os gráficos são construídos ao abrir a página: depois de guardar, recarrega.
+                ImportarNotas.abrir({ turmas: minhasTurmas, professor, aoGuardar: () => setTimeout(() => location.reload(), 2500) }),
+              );
+              document.getElementById("lecionoConselhoBtn").addEventListener("click", () => {
+                // Começa pelas turmas do mesmo ano que já têm notas.
+                const comNotas = new Set(avaliacoesTodas.filter((a) => AnaliseNotas.momentoDe(a).formal).map((a) => a.turma_id));
+                const primeira = minhasTurmas.find((t) => comNotas.has(t.id)) || minhasTurmas[0];
+                const iniciais = minhasTurmas.filter((t) => t === primeira || (t.ano === primeira.ano && comNotas.has(t.id)));
+                ConselhoTurma.abrir({ turmas: minhasTurmas, selecionadas: iniciais.map((t) => t.id) });
+              });
             } catch (avalErr) {
               console.error(avalErr);
             }
@@ -245,16 +262,6 @@
         function escapeHtml(texto) {
           return String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
         }
-        function formatNota(n) {
-          return Number.isFinite(n) ? n.toFixed(1).replace(".", ",") : "—";
-        }
-        function isEscala20(a) {
-          return a.escala === "0-20" && typeof a.nota === "number";
-        }
-        function media(valores) {
-          if (!valores.length) return null;
-          return valores.reduce((soma, v) => soma + v, 0) / valores.length;
-        }
         function turmaNome(turmaId) {
           const t = minhasTurmas.find((x) => x.id === turmaId);
           return t ? `${t.nome} (${t.ano}.º)` : "—";
@@ -262,63 +269,6 @@
         function alunoNome(alunoId) {
           return alunosTodos.find((x) => x.id === alunoId)?.nome || "—";
         }
-
-        const DASH_COR_SERIE = "#2a78d6";
-        const DASH_COR_POSITIVA = "#0ca30c";
-        const DASH_COR_NEGATIVA = "#d03b3b";
-
-        function dashCssVar(nome) {
-          return getComputedStyle(document.body).getPropertyValue(nome).trim();
-        }
-
-        if (window.Chart) {
-          Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-          Chart.defaults.color = dashCssVar("--text-muted");
-          Chart.defaults.plugins.tooltip.backgroundColor = "#20332f";
-          Chart.defaults.plugins.tooltip.titleColor = "#fff";
-          Chart.defaults.plugins.tooltip.bodyColor = "#fff";
-          Chart.defaults.plugins.tooltip.cornerRadius = 6;
-          Chart.defaults.plugins.tooltip.padding = 8;
-        }
-
-        const dashValueLabels = {
-          id: "dashValueLabels",
-          afterDatasetsDraw(chart) {
-            const { ctx } = chart;
-            ctx.save();
-            ctx.font = `600 11px ${getComputedStyle(document.body).fontFamily}`;
-            ctx.fillStyle = dashCssVar("--text-main");
-            chart.data.datasets.forEach((dataset, di) => {
-              const meta = chart.getDatasetMeta(di);
-              if (meta.hidden) return;
-              meta.data.forEach((elemento, i) => {
-                const valor = dataset.data[i];
-                if (valor === null || valor === undefined) return;
-                const texto = formatNota(valor);
-                const pos = elemento.tooltipPosition();
-                if (chart.config.options.indexAxis === "y") {
-                  ctx.textAlign = "left";
-                  ctx.textBaseline = "middle";
-                  ctx.fillText(texto, pos.x + 6, pos.y);
-                } else {
-                  ctx.textAlign = "center";
-                  ctx.textBaseline = "bottom";
-                  ctx.fillText(texto, pos.x, pos.y - 4);
-                }
-              });
-            });
-            ctx.restore();
-          },
-        };
-
-        function dashGrid() {
-          return { color: dashCssVar("--surface-border"), drawTicks: false };
-        }
-
-        let chartTurma = null;
-        let chartDisciplina = null;
-        let chartAluno = null;
-        let chartPositivasNegativas = null;
 
         // Exclusões (não os selecionados): por omissão tudo está incluído;
         // desmarcar uma turma/disciplina/aluno só a acrescenta aqui — assim
@@ -332,7 +282,7 @@
         const disciplinasListEl = document.getElementById("avalLecionoDisciplinasList");
         const alunosListEl = document.getElementById("avalLecionoAlunosList");
         const alunoBuscaEl = document.getElementById("avalLecionoAlunoBusca");
-        const periodoEl = document.getElementById("avalLecionoPeriodo");
+        const seletorMomentos = criarSeletorMomentos(document.getElementById("avalLecionoMomentos"), () => renderDashboard());
 
         function turmasSelecionadas() {
           return new Set(minhasTurmas.map((t) => t.id).filter((id) => !turmasExcluidas.has(id)));
@@ -398,130 +348,24 @@
           const turmasSel = turmasSelecionadas();
           const disciplinasSel = new Set(disciplinasDasTurmasSelecionadas().filter((d) => !disciplinasExcluidas.has(d)));
           const alunosSel = new Set(alunosDasTurmasSelecionadas().map((al) => al.id).filter((id) => !alunosExcluidos.has(id)));
-          const periodo = periodoEl.value;
           return avaliacoesTodas.filter(
             (a) =>
               turmasSel.has(a.turma_id) &&
               disciplinasSel.has(a.disciplina) &&
               alunosSel.has(a.aluno_id) &&
-              (!periodo || String(a.periodo) === periodo),
+              seletorMomentos.inclui(a),
           );
         }
 
         function renderDashboard() {
-          if (!window.Chart) return;
           const filtradas = filtrarAvaliacoes();
+          const turmaDoAluno = new Map(alunosTodos.map((al) => [al.id, al.turma_id]));
           document.getElementById("dashLecionoSemDados").style.display = filtradas.length ? "none" : "block";
-
-          const notas20 = filtradas.filter(isEscala20).map((a) => a.nota);
-          const positivas = notas20.filter((n) => n >= 10).length;
-          const negativas = notas20.filter((n) => n < 10).length;
-          const m = media(notas20);
-          document.getElementById("avalLecionoResumoMedia").textContent = m === null ? "—" : formatNota(m);
-          document.getElementById("avalLecionoResumoCount").textContent = filtradas.length;
-          document.getElementById("avalLecionoResumoPositivas").textContent = positivas;
-          document.getElementById("avalLecionoResumoNegativas").textContent = negativas;
-
-          // 1) Média por turma
-          const porTurma = new Map();
-          filtradas.forEach((a) => {
-            if (!isEscala20(a)) return;
-            if (!porTurma.has(a.turma_id)) porTurma.set(a.turma_id, []);
-            porTurma.get(a.turma_id).push(a.nota);
-          });
-          const linhasTurma = Array.from(porTurma.entries())
-            .map(([turmaId, notas]) => [turmaNome(turmaId), media(notas)])
-            .sort((a, b) => b[1] - a[1]);
-
-          chartTurma?.destroy();
-          chartTurma = new Chart(document.getElementById("chartLecionoMediaTurma"), {
-            type: "bar",
-            data: {
-              labels: linhasTurma.map(([n]) => n),
-              datasets: [{ data: linhasTurma.map(([, mm]) => mm), backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 48 }],
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: { y: { beginAtZero: true, max: 20, grid: dashGrid() }, x: { grid: { display: false } } },
-            },
-            plugins: [dashValueLabels],
-          });
-
-          // 2) Positivas vs. negativas
-          const totalNotas = positivas + negativas;
-          chartPositivasNegativas?.destroy();
-          chartPositivasNegativas = new Chart(document.getElementById("chartLecionoPositivasNegativas"), {
-            type: "doughnut",
-            data: {
-              labels: ["Positivas", "Negativas"],
-              datasets: [{ data: [positivas, negativas], backgroundColor: [DASH_COR_POSITIVA, DASH_COR_NEGATIVA], borderColor: "#fff", borderWidth: 2 }],
-            },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
-          });
-          const pct = (n) => (totalNotas ? Math.round((n / totalNotas) * 100) : 0);
-          document.getElementById("dashLecionoPositivasLegenda").innerHTML = totalNotas
-            ? `<span><i style="background:${DASH_COR_POSITIVA}"></i>Positivas: ${positivas} (${pct(positivas)}%)</span><span><i style="background:${DASH_COR_NEGATIVA}"></i>Negativas: ${negativas} (${pct(negativas)}%)</span>`
-            : "";
-
-          // 3) Média por disciplina
-          const porDisciplina = new Map();
-          filtradas.forEach((a) => {
-            if (!isEscala20(a)) return;
-            if (!porDisciplina.has(a.disciplina)) porDisciplina.set(a.disciplina, []);
-            porDisciplina.get(a.disciplina).push(a.nota);
-          });
-          const linhasDisciplina = Array.from(porDisciplina.entries())
-            .map(([disciplina, notas]) => [disciplina, media(notas)])
-            .sort((a, b) => b[1] - a[1]);
-
-          chartDisciplina?.destroy();
-          chartDisciplina = new Chart(document.getElementById("chartLecionoMediaDisciplina"), {
-            type: "bar",
-            data: {
-              labels: linhasDisciplina.map(([d]) => d),
-              datasets: [{ data: linhasDisciplina.map(([, mm]) => mm), backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 22 }],
-            },
-            options: {
-              indexAxis: "y",
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: { x: { beginAtZero: true, max: 20, grid: dashGrid() }, y: { grid: { display: false } } },
-            },
-            plugins: [dashValueLabels],
-          });
-
-          // 4) Média por aluno (altura dinâmica — pode haver muitos alunos de várias turmas)
-          const porAluno = new Map();
-          filtradas.forEach((a) => {
-            if (!isEscala20(a)) return;
-            if (!porAluno.has(a.aluno_id)) porAluno.set(a.aluno_id, []);
-            porAluno.get(a.aluno_id).push(a.nota);
-          });
-          const linhasAluno = Array.from(porAluno.entries())
-            .map(([alunoId, notas]) => [alunoNome(alunoId), media(notas)])
-            .sort((a, b) => b[1] - a[1]);
-
-          document.getElementById("chartLecionoMediaAlunoInner").style.height = `${Math.max(220, linhasAluno.length * 24)}px`;
-
-          chartAluno?.destroy();
-          chartAluno = new Chart(document.getElementById("chartLecionoMediaAluno"), {
-            type: "bar",
-            data: {
-              labels: linhasAluno.map(([n]) => n),
-              datasets: [{ data: linhasAluno.map(([, mm]) => mm), backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 18 }],
-            },
-            options: {
-              indexAxis: "y",
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: { x: { beginAtZero: true, max: 20, grid: dashGrid() }, y: { grid: { display: false } } },
-            },
-            plugins: [dashValueLabels],
-          });
+          NotasDashboard.resumo("avalLecionoResumo", filtradas, seletorMomentos);
+          NotasDashboard.porGrupo("chartLecionoMediaTurma", filtradas, seletorMomentos, (alunoId) => turmaNome(turmaDoAluno.get(alunoId)));
+          NotasDashboard.positivasNegativas("chartLecionoPositivasNegativas", "dashLecionoPositivasLegenda", filtradas, seletorMomentos);
+          NotasDashboard.porGrupo("chartLecionoMediaDisciplina", filtradas, seletorMomentos, NotasDashboard.nomesDisciplinas(filtradas), (n) => AnaliseNotas.ordenarDisciplinas(n));
+          NotasDashboard.porGrupo("chartLecionoMediaAluno", filtradas, seletorMomentos, (alunoId) => alunoNome(alunoId));
         }
 
         turmasListEl.addEventListener("change", (event) => {
@@ -548,7 +392,6 @@
         });
 
         alunoBuscaEl.addEventListener("input", renderAlunosChecklist);
-        periodoEl.addEventListener("change", renderDashboard);
 
         document.querySelectorAll(".dt-checklist-toggle").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -573,6 +416,7 @@
           });
         });
 
+        seletorMomentos.atualizar(avaliacoesTodas);
         renderTurmasChecklist();
         renderDisciplinasChecklist();
         renderAlunosChecklist();

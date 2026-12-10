@@ -6,6 +6,7 @@
     <title>Aluno — Direção de Turma</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
+    <link rel="stylesheet" href="css/notas.css?v=1.2.0" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="js/core/config.js"></script>
@@ -13,6 +14,7 @@
     <script src="js/core/auth.js"></script>
     <script src="js/core/permissions.js"></script>
     <script src="js/utils/dates.js"></script>
+    <script src="js/utils/analise-notas.js"></script>
     <script src="js/services/turmas.service.js"></script>
     <script src="js/services/alunos.service.js"></script>
     <script src="js/services/matriculas.service.js"></script>
@@ -24,6 +26,7 @@
     <script src="js/services/historico-academico.service.js"></script>
     <script src="js/services/reunioes.service.js"></script>
     <script src="js/services/scriptorium.service.js"></script>
+    <script src="js/components/notas-dashboard.js"></script>
     <script src="js/pwa-install.js"></script>
   </head>
   <body class="dt-workspace dt-student-body">
@@ -526,13 +529,8 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="avalFiltroPeriodo">Período</label>
-              <select id="avalFiltroPeriodo" class="form-control">
-                <option value="">Todos os períodos</option>
-                <option value="1">1.º Período</option>
-                <option value="2">2.º Período</option>
-                <option value="3">3.º Período</option>
-              </select>
+              <span class="imp-rotulo">Momentos (escolhe um ou vários)</span>
+              <div id="avalMomentos" class="ct-chips" role="group" aria-label="Momentos"></div>
             </div>
           </div>
 
@@ -553,24 +551,12 @@
             <div id="avaliacoesList" class="admin-list-container" style="max-height: none"></div>
           </section>
 
-          <section id="avalViewEvolucao" class="dt-aval-view">
-            <table class="dt-aval-grid">
-              <thead>
-                <tr>
-                  <th>Disciplina</th>
-                  <th>1.º Período</th>
-                  <th>2.º Período</th>
-                  <th>3.º Período</th>
-                </tr>
-              </thead>
-              <tbody id="evolucaoTableBody"></tbody>
-            </table>
-          </section>
+          <section id="avalViewEvolucao" class="dt-aval-view"><div id="evolucaoTabela"></div></section>
 
           <section id="avalViewDashboard" class="dt-aval-view">
             <div class="dt-dash-grid">
               <div class="dt-dash-card">
-                <div class="dt-dash-card-title">Média por período</div>
+                <div class="dt-dash-card-title">Média por momento</div>
                 <div class="dt-dash-canvas-wrap"><canvas id="chartMediaPeriodo"></canvas></div>
               </div>
               <div class="dt-dash-card">
@@ -581,10 +567,6 @@
               <div class="dt-dash-card dt-dash-card--wide">
                 <div class="dt-dash-card-title">Média por disciplina</div>
                 <div class="dt-dash-canvas-wrap dt-dash-canvas-wrap--lg"><canvas id="chartMediaDisciplina"></canvas></div>
-              </div>
-              <div class="dt-dash-card dt-dash-card--wide">
-                <div class="dt-dash-card-title">Comparação entre períodos, por disciplina</div>
-                <div class="dt-dash-canvas-wrap dt-dash-canvas-wrap--lg"><canvas id="chartComparacaoPeriodos"></canvas></div>
               </div>
             </div>
             <p id="dashSemDados" class="dt-dash-empty" style="display: none">Sem avaliações para os filtros selecionados.</p>
@@ -630,6 +612,7 @@
                 <option value="projeto">Projeto</option>
                 <option value="ficha">Ficha</option>
                 <option value="intercalar" id="avalTipoIntercalarOpt">Avaliação Intercalar</option>
+                <option value="final">Avaliação Final de Período</option>
                 <option value="outro">Outro</option>
               </select>
             </div>
@@ -672,7 +655,7 @@
     </div>
 
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.1.13
+      made by antonio.appleton | Departamento de Programação · v1.2.0
     </footer>
 
     <script>
@@ -1402,6 +1385,7 @@
             projeto: "Projeto",
             ficha: "Ficha",
             intercalar: "Avaliação Intercalar",
+            final: "Avaliação Final",
             outro: "Outro",
           };
 
@@ -1431,13 +1415,13 @@
             const avaliacoesOverlayEl = document.getElementById("avaliacoesOverlay");
             const avaliacaoFormOverlayEl = document.getElementById("avaliacaoFormOverlay");
             const avalFiltroDisciplinaEl = document.getElementById("avalFiltroDisciplina");
-            const avalFiltroPeriodoEl = document.getElementById("avalFiltroPeriodo");
+            const seletorMomentos = criarSeletorMomentos(document.getElementById("avalMomentos"), () => renderAvaliacoesTudo());
             const avalDisciplinasListEl = document.getElementById("avalDisciplinasList");
             const avalPeriodoFormEl = document.getElementById("avalPeriodoForm");
             const avalTipoEl = document.getElementById("avalTipo");
             const avalTipoIntercalarOptEl = document.getElementById("avalTipoIntercalarOpt");
             const avaliacoesListEl = document.getElementById("avaliacoesList");
-            const evolucaoTableBodyEl = document.getElementById("evolucaoTableBody");
+            const evolucaoTabelaEl = document.getElementById("evolucaoTabela");
 
             async function carregarDisciplinasDatalist() {
               const disciplinas = await AvaliacoesService.getDisciplinasDaTurma(turma.id);
@@ -1449,26 +1433,17 @@
               avalFiltroDisciplinaEl.value = atual;
             }
 
-            function filtrar(lista, { ignorarPeriodo = false } = {}) {
+            function filtrar(lista) {
               const disciplina = avalFiltroDisciplinaEl.value;
-              const periodo = avalFiltroPeriodoEl.value;
               return lista.filter(
                 (a) =>
                   (!disciplina || a.disciplina === disciplina) &&
-                  (ignorarPeriodo || !periodo || String(a.periodo) === periodo),
+                  seletorMomentos.inclui(a),
               );
             }
 
             function renderResumo() {
-              const filtradas = filtrar(avaliacoes);
-              const notas20 = filtradas.filter(isEscala20).map((a) => a.nota);
-              const positivas = notas20.filter((n) => n >= 10).length;
-              const negativas = notas20.filter((n) => n < 10).length;
-              const m = media(notas20);
-              document.getElementById("avalResumoMedia").textContent = m === null ? "—" : formatNota(m);
-              document.getElementById("avalResumoCount").textContent = filtradas.length;
-              document.getElementById("avalResumoPositivas").textContent = positivas;
-              document.getElementById("avalResumoNegativas").textContent = negativas;
+              NotasDashboard.resumo("avalResumo", filtrar(avaliacoes), seletorMomentos);
             }
 
             function renderLista() {
@@ -1501,211 +1476,17 @@
             }
 
             function renderEvolucao() {
-              const base = filtrar(avaliacoes, { ignorarPeriodo: true });
-              const porDisciplina = new Map();
-              base.forEach((a) => {
-                if (!porDisciplina.has(a.disciplina)) porDisciplina.set(a.disciplina, { 1: [], 2: [], 3: [] });
-                if (isEscala20(a)) porDisciplina.get(a.disciplina)[a.periodo].push(a.nota);
-              });
-              const linhas = Array.from(porDisciplina.entries()).sort((a, b) => a[0].localeCompare(b[0], "pt"));
-              evolucaoTableBodyEl.innerHTML = linhas.length
-                ? linhas
-                    .map(([disciplina, porPeriodo]) => {
-                      const cols = [1, 2, 3]
-                        .map((p) => {
-                          const m = media(porPeriodo[p]);
-                          return `<td>${m === null ? "—" : formatNota(m)}</td>`;
-                        })
-                        .join("");
-                      return `<tr><td>${disciplina}</td>${cols}</tr>`;
-                    })
-                    .join("")
-                : `<tr><td colspan="4" style="color: var(--text-muted)">Sem dados para mostrar.</td></tr>`;
+              evolucaoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "disciplina", titulo: "Disciplina" });
             }
 
-            // Dashboard de avaliações — ver a mesma implementação em
-            // turma.html (dt-dash-*) para o porquê das cores fixas (não vêm
-            // do tema): validadas para daltonismo/contraste com o script da
-            // skill de dataviz, porque as cores da marca falham esses testes
-            // quando usadas como marcas de gráfico.
-            const DASH_COR_PERIODO = { 1: "#2a78d6", 2: "#eb6834", 3: "#1baf7a" };
-            const DASH_COR_SERIE = "#2a78d6";
-            const DASH_COR_POSITIVA = "#0ca30c";
-            const DASH_COR_NEGATIVA = "#d03b3b";
-
-            function dashCssVar(nome) {
-              return getComputedStyle(document.body).getPropertyValue(nome).trim();
-            }
-
-            if (window.Chart) {
-              Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-              Chart.defaults.color = dashCssVar("--text-muted");
-              Chart.defaults.plugins.tooltip.backgroundColor = "#20332f";
-              Chart.defaults.plugins.tooltip.titleColor = "#fff";
-              Chart.defaults.plugins.tooltip.bodyColor = "#fff";
-              Chart.defaults.plugins.tooltip.cornerRadius = 6;
-              Chart.defaults.plugins.tooltip.padding = 8;
-            }
-
-            const dashValueLabels = {
-              id: "dashValueLabels",
-              afterDatasetsDraw(chart) {
-                const { ctx } = chart;
-                ctx.save();
-                ctx.font = `600 11px ${getComputedStyle(document.body).fontFamily}`;
-                ctx.fillStyle = dashCssVar("--text-main");
-                chart.data.datasets.forEach((dataset, di) => {
-                  const meta = chart.getDatasetMeta(di);
-                  if (meta.hidden) return;
-                  meta.data.forEach((elemento, i) => {
-                    const valor = dataset.data[i];
-                    if (valor === null || valor === undefined) return;
-                    const texto = formatNota(valor);
-                    const pos = elemento.tooltipPosition();
-                    if (chart.config.options.indexAxis === "y") {
-                      ctx.textAlign = "left";
-                      ctx.textBaseline = "middle";
-                      ctx.fillText(texto, pos.x + 6, pos.y);
-                    } else {
-                      ctx.textAlign = "center";
-                      ctx.textBaseline = "bottom";
-                      ctx.fillText(texto, pos.x, pos.y - 4);
-                    }
-                  });
-                });
-                ctx.restore();
-              },
-            };
-
-            let chartMediaPeriodo = null;
-            let chartMediaDisciplina = null;
-            let chartComparacaoPeriodos = null;
-            let chartPositivasNegativas = null;
-
-            function dashGrid() {
-              return { color: dashCssVar("--surface-border"), drawTicks: false };
-            }
-
+            // Só desenha com o separador à vista: o Chart.js precisa de medir a área.
             function renderDashboard() {
-              if (!window.Chart) return;
-              const avalViewDashboardEl = document.getElementById("avalViewDashboard");
-              if (!avalViewDashboardEl.classList.contains("ativo")) return;
-
-              const base = filtrar(avaliacoes, { ignorarPeriodo: true });
-              const comFiltroPeriodo = filtrar(avaliacoes);
+              if (!document.getElementById("avalViewDashboard").classList.contains("ativo")) return;
+              const base = filtrar(avaliacoes);
               document.getElementById("dashSemDados").style.display = base.length ? "none" : "block";
-
-              const porPeriodo = { 1: [], 2: [], 3: [] };
-              base.forEach((a) => {
-                if (isEscala20(a)) porPeriodo[a.periodo].push(a.nota);
-              });
-              const mediasPeriodo = [1, 2, 3].map((p) => media(porPeriodo[p]));
-
-              chartMediaPeriodo?.destroy();
-              chartMediaPeriodo = new Chart(document.getElementById("chartMediaPeriodo"), {
-                type: "bar",
-                data: {
-                  labels: ["1.º Período", "2.º Período", "3.º Período"],
-                  datasets: [{ data: mediasPeriodo, backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 56 }],
-                },
-                options: {
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { display: false } },
-                  scales: {
-                    y: { beginAtZero: true, max: 20, grid: dashGrid() },
-                    x: { grid: { display: false } },
-                  },
-                },
-                plugins: [dashValueLabels],
-              });
-
-              const notas20 = comFiltroPeriodo.filter(isEscala20).map((a) => a.nota);
-              const positivas = notas20.filter((n) => n >= 10).length;
-              const negativas = notas20.filter((n) => n < 10).length;
-              const totalNotas = positivas + negativas;
-
-              chartPositivasNegativas?.destroy();
-              chartPositivasNegativas = new Chart(document.getElementById("chartPositivasNegativas"), {
-                type: "doughnut",
-                data: {
-                  labels: ["Positivas", "Negativas"],
-                  datasets: [{ data: [positivas, negativas], backgroundColor: [DASH_COR_POSITIVA, DASH_COR_NEGATIVA], borderColor: "#fff", borderWidth: 2 }],
-                },
-                options: {
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { display: false } },
-                },
-              });
-              const pct = (n) => (totalNotas ? Math.round((n / totalNotas) * 100) : 0);
-              document.getElementById("dashPositivasLegenda").innerHTML = totalNotas
-                ? `<span><i style="background:${DASH_COR_POSITIVA}"></i>Positivas: ${positivas} (${pct(positivas)}%)</span><span><i style="background:${DASH_COR_NEGATIVA}"></i>Negativas: ${negativas} (${pct(negativas)}%)</span>`
-                : "";
-
-              const porDisciplinaSimples = new Map();
-              comFiltroPeriodo.forEach((a) => {
-                if (!isEscala20(a)) return;
-                if (!porDisciplinaSimples.has(a.disciplina)) porDisciplinaSimples.set(a.disciplina, []);
-                porDisciplinaSimples.get(a.disciplina).push(a.nota);
-              });
-              const linhasDisciplina = Array.from(porDisciplinaSimples.entries())
-                .map(([disciplina, notas]) => [disciplina, media(notas)])
-                .sort((a, b) => b[1] - a[1]);
-
-              chartMediaDisciplina?.destroy();
-              chartMediaDisciplina = new Chart(document.getElementById("chartMediaDisciplina"), {
-                type: "bar",
-                data: {
-                  labels: linhasDisciplina.map(([d]) => d),
-                  datasets: [{ data: linhasDisciplina.map(([, m]) => m), backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 22 }],
-                },
-                options: {
-                  indexAxis: "y",
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { display: false } },
-                  scales: {
-                    x: { beginAtZero: true, max: 20, grid: dashGrid() },
-                    y: { grid: { display: false } },
-                  },
-                },
-                plugins: [dashValueLabels],
-              });
-
-              const porDisciplinaPeriodo = new Map();
-              base.forEach((a) => {
-                if (!porDisciplinaPeriodo.has(a.disciplina)) porDisciplinaPeriodo.set(a.disciplina, { 1: [], 2: [], 3: [] });
-                if (isEscala20(a)) porDisciplinaPeriodo.get(a.disciplina)[a.periodo].push(a.nota);
-              });
-              const disciplinasOrdenadas = Array.from(porDisciplinaPeriodo.keys()).sort((a, b) => a.localeCompare(b, "pt"));
-
-              chartComparacaoPeriodos?.destroy();
-              chartComparacaoPeriodos = new Chart(document.getElementById("chartComparacaoPeriodos"), {
-                type: "bar",
-                data: {
-                  labels: disciplinasOrdenadas,
-                  datasets: [1, 2, 3].map((p) => ({
-                    label: `${p}.º Período`,
-                    data: disciplinasOrdenadas.map((d) => media(porDisciplinaPeriodo.get(d)[p])),
-                    backgroundColor: DASH_COR_PERIODO[p],
-                    borderRadius: 4,
-                    borderColor: "#fff",
-                    borderWidth: 1,
-                  })),
-                },
-                options: {
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: {
-                    legend: { display: true, position: "top", labels: { usePointStyle: true, pointStyle: "rectRounded", boxWidth: 10 } },
-                  },
-                  scales: {
-                    y: { beginAtZero: true, max: 20, grid: dashGrid() },
-                    x: { grid: { display: false } },
-                  },
-                },
-              });
+              NotasDashboard.mediaPorMomento("chartMediaPeriodo", base, seletorMomentos);
+              NotasDashboard.positivasNegativas("chartPositivasNegativas", "dashPositivasLegenda", base, seletorMomentos);
+              NotasDashboard.porGrupo("chartMediaDisciplina", base, seletorMomentos, NotasDashboard.nomesDisciplinas(base), (n) => AnaliseNotas.ordenarDisciplinas(n));
             }
 
             function renderAvaliacoesTudo() {
@@ -1718,6 +1499,7 @@
             async function carregarAvaliacoes() {
               avaliacoes = await AvaliacoesService.getByAluno(alunoId);
               await carregarDisciplinasDatalist();
+              seletorMomentos.atualizar(avaliacoes);
               renderAvaliacoesTudo();
             }
 
@@ -1755,7 +1537,7 @@
               });
             });
 
-            [avalFiltroDisciplinaEl, avalFiltroPeriodoEl].forEach((el) => el.addEventListener("change", renderAvaliacoesTudo));
+            [avalFiltroDisciplinaEl].forEach((el) => el.addEventListener("change", renderAvaliacoesTudo));
 
             avaliacoesListEl.addEventListener("click", async (event) => {
               const item = event.target.closest(".admin-list-item[data-id]");
