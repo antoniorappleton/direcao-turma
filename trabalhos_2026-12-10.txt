@@ -1,0 +1,112 @@
+REGISTO DE TRABALHOS - 10 de dezembro de 2026
+Projeto: Direção de Turma (Comunidade CSJ Ramalhão)
+==============================================================
+
+RESUMO
+- A app passou da versão 1.1.13 para a 1.3.0, já publicada.
+- As notas do 1.º período (intercalares e finais) do 10.º A1, B1 e C1
+  estão na base de dados e foram conferidas com as pautas.
+- As notas podem agora ser importadas, comparadas, apresentadas em
+  Conselho de Turma e editadas diretamente na app.
+
+App: https://antoniorappleton.github.io/direcao-turma/
+
+
+1. VERSÃO 1.2.0 (commit a7c70db, 14:59)
+--------------------------------------------------------------
+Importação de notas
+- Nova janela "Importar notas": larga-se o Excel, ou colam-se as
+  células, e vê-se a pauta completa antes de guardar.
+- Mostra o que é novo, o que muda e o que já estava guardado.
+- Aceita várias turmas no mesmo ficheiro e avisa sobre alunos não
+  encontrados e notas inválidas.
+- Pergunta se as notas são intercalares ou finais.
+
+Conselho de Turma
+- Apresentação gerada a partir das notas guardadas, com a estrutura do
+  PowerPoint do 1.º CT: negativas, médias, quadro-resumo e um slide por
+  aluno.
+- Exporta para PDF e PowerPoint, e apresenta em ecrã inteiro.
+
+Análise das notas
+- Intercalar e final podem ver-se juntas ou separadas no dashboard
+  (turma, aluno e Turmas que leciono).
+- A evolução compara só as disciplinas com nota nos dois momentos.
+
+Correção
+- Resolvido o erro "Unexpected end of input" em turma.html, que aparecia
+  com o Live Server.
+
+
+2. VERSÃO 1.3.0 (commit 8de264f, 16:41)
+--------------------------------------------------------------
+Edição de notas em toda a app
+- Botão "Editar notas" na turma, no aluno, em Turmas que leciono e no
+  Conselho de Turma: abre a pauta e escreve-se por cima.
+- Lápis na lista de avaliações: muda nota, domínios, comentário, data e
+  tipo, ou apaga.
+- Nas tabelas por disciplina e por aluno, basta clicar num valor.
+- As notas podem corrigir-se antes de importar.
+- As notas de anos anteriores também se editam, na ficha do aluno.
+
+Segurança dos dados
+- Só aceita notas de 0 a 20 e avisa quando se sai sem guardar.
+- Avisa se uma alteração não ficar mesmo gravada na base de dados.
+- Impede notas intercalares ou finais repetidas ao editar a ficha.
+
+Atualização automática
+- Em Turmas que leciono, os gráficos atualizam-se sem recarregar a
+  página.
+
+
+3. BASE DE DADOS (Supabase)
+--------------------------------------------------------------
+- Importadas 90 notas finais do 1.º período (10 alunos, 9 disciplinas).
+- Corrigido o erro 42P01 ("relation notas_1p does not exist"): o script
+  foi reescrito sem tabelas temporárias.
+- Problema encontrado: as notas intercalares estavam iguais às finais.
+  Causa mais provável: a importação antiga gravava sempre como
+  "intercalar".
+- Intercalares repostas a partir da cópia de segurança de 21/10.
+- Corrigida uma nota final de Integração (15 para 16), segundo a pauta
+  mais recente.
+- Apagadas 4 notas de Educação Tecnológica que estavam a mais nas
+  intercalares.
+- A versão errada das intercalares ficou guardada na tabela
+  avaliacoes_copia_intercalares_1p, que pode ser apagada quando já não
+  for precisa.
+
+Scripts usados (pasta db/local, só neste computador):
+- importar_notas_finais_1P_2026_2027.sql
+- repor_intercalares_1P_2026_2027.sql
+- validar_notas_1P_2026_2027.sql
+- acertar_e_validar_notas_1P_2026_2027.sql
+
+
+4. VERIFICAÇÕES
+--------------------------------------------------------------
+- Notas finais comparadas com cinco ficheiros Excel, com o PowerPoint e
+  com a pauta mais recente. Só diferia a nota de Integração, já corrigida.
+- Notas intercalares iguais ao Excel original.
+- Validação na base de dados real: 162 registos corretos e 4 a mais,
+  entretanto apagados.
+- Edição de notas: 44 testes automáticos, todos passados, com uma base
+  de dados simulada.
+
+
+5. POR FAZER
+--------------------------------------------------------------
+[ ] Confirmar as notas finais de Redes: nos 10 alunos são iguais ao
+    Saber Ser de Programação.
+[ ] Confirmar uma nota final de Educação Tecnológica no C1: está 8, com
+    14 e 13 nos domínios.
+[ ] Corrigir o PowerPoint 1CT_final_1P: três notas intercalares de
+    Matemática, uma nota final de Integração, as médias desses alunos e
+    o último slide (3 subiram, 6 desceram). Em alternativa, exportar os
+    slides na app.
+[ ] Abrir no PowerPoint um ficheiro exportado pela app, para confirmar o
+    aspeto.
+[ ] Testar a edição na base de dados real: mudar uma nota e confirmar
+    que ficou.
+[ ] Não voltar a importar "Notas_1P_para_importar (1).xlsx" sem o
+    corrigir: ainda tem a nota antiga de Integração.
