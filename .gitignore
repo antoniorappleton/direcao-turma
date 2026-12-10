@@ -9,3 +9,8 @@
 # Backups locais de tabelas com dados reais de alunos (ex: antes de um
 # apagar em massa) — nunca comitar.
 /backups/
+
+# Pautas e apresentações com notas e fotografias reais de alunos — nunca comitar.
+*.xlsx
+*.xls
+*.pptx

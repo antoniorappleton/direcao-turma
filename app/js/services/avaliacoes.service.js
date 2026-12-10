@@ -29,6 +29,28 @@ const AvaliacoesService = {
     return data || [];
   },
 
+  // Todas as avaliações destes alunos, em páginas: o Supabase devolve no
+  // máximo 1000 linhas por pedido, e cortaria notas sem dar erro.
+  async getByAlunos(alunoIds) {
+    const PAGINA = 1000;
+    const LOTE = 100; // evita URLs demasiado longos no filtro .in()
+    const todas = [];
+    for (let i = 0; i < alunoIds.length; i += LOTE) {
+      for (let inicio = 0; ; inicio += PAGINA) {
+        const { data, error } = await window.supabase
+          .from("avaliacoes")
+          .select("*")
+          .in("aluno_id", alunoIds.slice(i, i + LOTE))
+          .order("id")
+          .range(inicio, inicio + PAGINA - 1);
+        if (error) throw error;
+        todas.push(...(data || []));
+        if (!data || data.length < PAGINA) break;
+      }
+    }
+    return todas;
+  },
+
   async getByAluno(alunoId) {
     const { data, error } = await window.supabase
       .from("avaliacoes")

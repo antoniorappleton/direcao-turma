@@ -1,147 +1,261 @@
-// Importação em massa de avaliações intercalares a partir de uma tabela
-// estilo Excel (colada ou carregada em .xlsx/.csv) — ver turma.html,
-// separador Avaliações, botão "Importar avaliações".
+// Leitura de folhas de notas (Excel ou colado) — puro, sem Supabase nem DOM.
+// A interface está em js/components/importar-notas.js.
 //
-// Formato esperado (ver testeAvaliações.xlsx na raiz do projeto): uma linha
-// de cabeçalho, coluna A com "<número> <nome do aluno>" por linha, seguida
-// de um bloco de 5 colunas por disciplina, sempre pela mesma ordem: Saber
-// Ser, Saber Fazer, Saber Saber, Nota Final, Comentário. O ficheiro não diz
-// qual é a disciplina de cada bloco — isso é indicado pelo DT no ecrã de
-// importação (ver mapearBlocos em turma.html).
-//
-// Tudo aqui é puro (sem Supabase nem DOM) para ser fácil de testar.
+// Reconhece sozinho, em todas as folhas do ficheiro:
+//   A) "Português – Saber Ser | Português – Saber Fazer | ..."  (numa linha)
+//   B) linha com o nome da disciplina + linha "Saber Ser | Saber Fazer | ..."
+//   C) só "Saber Ser | Saber Fazer | ..." repetido, sem dizer a disciplina
+//      (sugere a ordem habitual e pede confirmação)
+//   D) "Aluno | Português | Inglês | ..." só com a nota final
+// Coluna "Turma" é opcional, e folhas sem notas são ignoradas.
 
 const ImportarAvaliacoes = {
-  COLUNAS_POR_BLOCO: 5,
-
-  contarBlocos(linhas) {
-    const maxColunas = linhas.reduce((max, l) => Math.max(max, l.length), 0);
-    return Math.max(0, Math.floor((maxColunas - 1) / this.COLUNAS_POR_BLOCO));
+  CAMPOS: {
+    "saber ser": "saber_ser",
+    "saber fazer": "saber_fazer",
+    "saber saber": "saber_saber",
+    "nota final": "nota",
+    nota: "nota",
+    classificacao: "nota",
+    comentario: "observacao",
+    observacao: "observacao",
+    observacoes: "observacao",
   },
+  NUMERICOS: ["nota", "saber_ser", "saber_fazer", "saber_saber"],
 
-  // Tolerante a ponto ou vírgula decimal (cópias do Excel em PT-PT usam vírgula).
-  parseNumero(valor) {
-    if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
-    if (valor === null || valor === undefined) return null;
-    const texto = String(valor).trim().replace(",", ".");
-    if (!texto) return null;
-    const n = Number(texto);
-    return Number.isFinite(n) ? n : null;
-  },
-
-  parseTexto(valor) {
-    const texto = String(valor ?? "").trim();
-    return texto || null;
-  },
-
-  normalizarTexto(texto) {
-    return String(texto ?? "")
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .trim();
-  },
-
-  // "604 Bartolomeu Miranda..." -> { numero: "604", nome: "Bartolomeu Miranda..." }
-  // Sem número à frente, assume que a célula inteira é o nome.
-  extrairAlunoRef(celula) {
-    const texto = String(celula ?? "").trim();
-    const match = texto.match(/^(\d+)\s*[-–—]?\s*(.*)$/);
-    if (match && match[2]) return { numero: match[1], nome: match[2].trim() };
-    return { numero: null, nome: texto };
-  },
-
-  encontrarAluno(alunos, ref) {
-    if (ref.numero) {
-      const porNumero = alunos.find((a) => a.numero_interno && String(a.numero_interno).trim() === ref.numero);
-      if (porNumero) return porNumero;
+  // Texto copiado do Excel (TSV). Respeita aspas: um comentário com
+  // parágrafos vem entre aspas e não pode partir a linha ao meio.
+  lerColado(texto) {
+    const linhas = [];
+    let linha = [];
+    let celula = "";
+    let aspas = false;
+    const t = String(texto ?? "").replace(/\r\n?/g, "\n");
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (aspas) {
+        if (c === '"' && t[i + 1] === '"') { celula += '"'; i++; }
+        else if (c === '"') aspas = false;
+        else celula += c;
+      } else if (c === '"' && celula === "") aspas = true;
+      else if (c === "\t") { linha.push(celula); celula = ""; }
+      else if (c === "\n") { linha.push(celula); linhas.push(linha); linha = []; celula = ""; }
+      else celula += c;
     }
-    const nomeNormalizado = this.normalizarTexto(ref.nome);
-    if (!nomeNormalizado) return null;
-    return alunos.find((a) => this.normalizarTexto(a.nome) === nomeNormalizado) || null;
+    linha.push(celula);
+    linhas.push(linha);
+    return linhas.filter((l) => l.some((x) => x.trim() !== ""));
   },
 
-  // Parse de texto colado (TSV, tal como copiado do Excel) em linhas/colunas.
-  parseTextoColado(texto) {
-    return String(texto ?? "")
-      .replace(/\r\n/g, "\n")
-      .split("\n")
-      .filter((linha) => linha.trim() !== "")
-      .map((linha) => linha.split("\t"));
+  texto(valor) {
+    return String(valor ?? "").replace(/\s+/g, " ").trim();
+  },
+  // Aceita vírgula ou ponto. null = vazio; NaN = preenchido mas não é número.
+  numero(valor) {
+    if (typeof valor === "number") return valor;
+    const t = this.texto(valor).replace(",", ".");
+    if (!t || t === "-" || t === "—") return null;
+    return Number(t);
   },
 
-  // Linhas de dados (sem o cabeçalho) + mapa bloco->disciplina + alunos da
-  // turma -> { registos, linhasIgnoradas } prontos para AvaliacoesService.createMany.
-  construirRegistos({ linhasDados, disciplinasPorBloco, alunos, turmaId, periodo, data, criadoPor }) {
-    const registos = [];
-    const linhasIgnoradas = [];
+  // "Português – Saber Ser" -> { disciplina: "Português", campo: "saber_ser" }
+  lerCabecalho(celula) {
+    const t = this.texto(celula);
+    const campo = this.CAMPOS[AnaliseNotas.normalizar(t)];
+    if (campo) return { disciplina: null, campo };
+    const m = t.match(/^(.+?)\s*[–—:|-]\s*([^–—:|-]+)$/);
+    const campoComposto = m && this.CAMPOS[AnaliseNotas.normalizar(m[2])];
+    return campoComposto ? { disciplina: m[1].trim(), campo: campoComposto } : null;
+  },
 
-    linhasDados.forEach((linha, indiceLinha) => {
-      const ref = this.extrairAlunoRef(linha[0]);
-      const aluno = this.encontrarAluno(alunos, ref);
-      if (!aluno) {
-        linhasIgnoradas.push({ linha: indiceLinha, texto: String(linha[0] ?? ""), motivo: "Aluno não encontrado" });
-        return;
+  // Uma folha -> { nome, colunas, alunos } ou { nome, motivo } se não servir.
+  interpretarFolha(nome, linhas) {
+    const limite = Math.min(linhas.length, 8);
+    let iCab = -1;
+    let simples = false;
+    for (let i = 0; i < limite && iCab < 0; i++) {
+      if ((linhas[i] || []).some((c) => ["nota", "saber_ser"].includes(this.lerCabecalho(c)?.campo))) iCab = i;
+    }
+    for (let i = 0; i < limite && iCab < 0; i++) {
+      if ((linhas[i] || []).filter((c) => AnaliseNotas.disciplinaConhecida(c)).length >= 2) { iCab = i; simples = true; }
+    }
+    if (iCab < 0) return { nome, motivo: "não tem notas" };
+
+    const cab = linhas[iCab];
+    const acima = linhas[iCab - 1] || [];
+    let colAluno = cab.findIndex((c) => /aluno|nome/.test(AnaliseNotas.normalizar(c)));
+    if (colAluno < 0) colAluno = 0;
+    const colTurma = cab.findIndex((c) => AnaliseNotas.normalizar(c) === "turma");
+    const colNumero = cab.findIndex((c) => /^(n|no|num|numero|n o)$/.test(AnaliseNotas.normalizar(c)));
+
+    const colunas = [];
+    for (let j = 0; j < cab.length; j++) {
+      if ([colAluno, colTurma, colNumero].includes(j)) continue;
+      if (simples) {
+        const t = this.texto(cab[j]);
+        if (t) colunas.push({ disciplina: t, campos: { nota: j }, inicio: j });
+        continue;
       }
+      const h = this.lerCabecalho(cab[j]);
+      if (!h) continue;
+      const atual = colunas[colunas.length - 1];
+      const mesma = atual && !(h.campo in atual.campos) && (h.disciplina ?? null) === atual.disciplina && h.campo !== "saber_ser";
+      if (mesma) atual.campos[h.campo] = j;
+      else colunas.push({ disciplina: h.disciplina, campos: { [h.campo]: j }, inicio: j });
+    }
+    // Formato B: o nome da disciplina está algures na linha de cima do bloco.
+    colunas.forEach((c, i) => {
+      if (c.disciplina || iCab === 0) return;
+      const fim = colunas[i + 1]?.inicio ?? cab.length;
+      const nomeAcima = acima.slice(c.inicio, fim).map((x) => this.texto(x)).find((x) => x && !/^disciplina:?$/i.test(x));
+      if (nomeAcima) c.disciplina = nomeAcima.replace(/^disciplina:\s*/i, "");
+    });
+    const uteis = colunas.filter((c) => this.NUMERICOS.some((f) => f in c.campos));
+    if (!uteis.length) return { nome, motivo: "não tem notas" };
+    const semNome = uteis.every((c) => !c.disciplina);
+    uteis.forEach((c, i) => {
+      c.chave = c.disciplina ? `d:${AnaliseNotas.chaveDisciplina(c.disciplina)}` : `b:${i}`;
+      c.bloco = i + 1;
+      // Formato C: sugere a ordem da pauta do colégio quando bate certo.
+      if (!c.disciplina && semNome && uteis.length === AnaliseNotas.DISCIPLINAS.length) {
+        c.sugestao = AnaliseNotas.DISCIPLINAS[i].nome;
+      }
+    });
 
-      disciplinasPorBloco.forEach((disciplina, indiceBloco) => {
-        if (!disciplina) return;
-        const base = 1 + indiceBloco * this.COLUNAS_POR_BLOCO;
-        const saberSer = this.parseNumero(linha[base]);
-        const saberFazer = this.parseNumero(linha[base + 1]);
-        const saberSaber = this.parseNumero(linha[base + 2]);
-        const notaFinal = this.parseNumero(linha[base + 3]);
-        const comentario = this.parseTexto(linha[base + 4]);
+    const alunos = [];
+    linhas.slice(iCab + 1).forEach((l) => {
+      const celula = this.texto(l[colAluno]);
+      if (!celula) return;
+      const m = celula.match(/^(\d+)\s*[-–—.]?\s*(.+)$/);
+      const numero = m ? m[1] : colNumero >= 0 ? this.texto(l[colNumero]) : "";
+      alunos.push({
+        texto: celula,
+        numero,
+        nome: m ? m[2].trim() : celula,
+        turma: colTurma >= 0 ? this.texto(l[colTurma]) : "",
+        linha: l,
+      });
+    });
+    return alunos.length ? { nome, colunas: uteis, alunos } : { nome, motivo: "não tem alunos" };
+  },
 
-        const temDados = [saberSer, saberFazer, saberSaber, notaFinal, comentario].some((v) => v !== null);
-        if (!temDados) return;
+  // Número interno primeiro (confirmado pelo 1.º nome), depois nome
+  // completo, depois nome parcial se só servir a um aluno.
+  encontrarAluno(alunos, ref) {
+    const n = (x) => AnaliseNotas.normalizar(x);
+    const palavras = n(ref.nome).split(" ").filter(Boolean);
+    if (ref.numero) {
+      const a = alunos.find((x) => this.texto(x.numero_interno) === ref.numero);
+      if (a && (!palavras.length || n(a.nome).split(" ")[0] === palavras[0])) return a;
+    }
+    const exato = alunos.filter((a) => n(a.nome) === palavras.join(" "));
+    if (exato.length) return exato.length === 1 ? exato[0] : null;
+    if (palavras.length < 2) return null;
+    const parcial = alunos.filter((a) => {
+      const doAluno = n(a.nome).split(" ");
+      return doAluno[0] === palavras[0] && palavras.every((p) => doAluno.includes(p));
+    });
+    return parcial.length === 1 ? parcial[0] : null;
+  },
 
-        registos.push({
-          aluno_id: aluno.id,
-          aluno_nome: aluno.nome,
-          turma_id: turmaId,
-          disciplina,
-          periodo: Number(periodo),
-          tipo: "intercalar",
-          titulo: "Avaliação Intercalar",
-          data,
-          nota: notaFinal,
-          escala: "0-20",
-          saber_ser: saberSer,
-          saber_fazer: saberFazer,
-          saber_saber: saberSaber,
-          observacao: comentario,
-          criado_por: criadoPor,
+  // Folhas lidas -> notas prontas a rever, com o que muda face à base de dados.
+  // `disciplinas`: Map chave da coluna -> nome escolhido ("" = ignorar).
+  construir({ folhas, disciplinas, alunos, turmas = [], periodo, tipo, data, criadoPor, existentes }) {
+    const registos = new Map();
+    const naoEncontrados = [];
+    const avisos = [];
+    const turmaDe = (id) => turmas.find((t) => t.id === id);
+
+    folhas.forEach((folha) => {
+      folha.alunos.forEach((ref) => {
+        const aluno = this.encontrarAluno(alunos, ref);
+        if (!aluno) {
+          naoEncontrados.push(ref.texto);
+          return;
+        }
+        const turmaFicheiro = ref.turma || folha.nome;
+        const real = turmaDe(aluno.turma_id);
+        const tf = AnaliseNotas.normalizar(turmaFicheiro).replace(/ /g, "");
+        // Só compara se o ficheiro falar mesmo de uma turma ("10.º A1").
+        if (real && /^\d{1,2}[a-z]?[a-z]\d?$/.test(tf) && !tf.endsWith(AnaliseNotas.normalizar(real.nome).replace(/ /g, ""))) {
+          avisos.push({ tipo: "info", texto: `${aluno.nome}: o ficheiro diz ${turmaFicheiro}, mas está na turma ${real.nome}. A nota fica na ${real.nome}.` });
+        }
+
+        folha.colunas.forEach((col) => {
+          const escolhida = disciplinas.get(col.chave);
+          if (!escolhida) return;
+          const valores = { nota: null, saber_ser: null, saber_fazer: null, saber_saber: null, observacao: null };
+          Object.entries(col.campos).forEach(([campo, j]) => {
+            const bruto = ref.linha[j];
+            if (campo === "observacao") {
+              valores.observacao = String(bruto ?? "").trim() || null;
+              return;
+            }
+            const num = this.numero(bruto);
+            if (num === null) return;
+            if (!Number.isFinite(num) || num < 0 || num > 20) {
+              avisos.push({ tipo: "erro", texto: `${aluno.nome}, ${escolhida}: "${this.texto(bruto)}" não é uma nota entre 0 e 20 e foi ignorada.` });
+              return;
+            }
+            valores[campo] = Math.round(num * 100) / 100;
+          });
+          if (Object.values(valores).every((v) => v === null)) return;
+
+          const chaveDisc = AnaliseNotas.chaveDisciplina(escolhida);
+          const id = `${aluno.id}|${chaveDisc}`;
+          const anterior = registos.get(id);
+          if (anterior && Object.keys(valores).some((c) => this.mudou(valores[c], anterior.valores[c]) && anterior.valores[c] !== null)) {
+            avisos.push({ tipo: "erro", texto: `${aluno.nome}, ${escolhida}: aparece duas vezes no ficheiro com valores diferentes. Fica a última.` });
+          }
+          // Mesmo nome que já está na base de dados ("REDES"), se existir.
+          const doAluno = existentes.filter((e) => e.aluno_id === aluno.id && AnaliseNotas.chaveDisciplina(e.disciplina) === chaveDisc);
+          const existente = doAluno.find((e) => Number(e.periodo) === Number(periodo) && e.tipo === tipo);
+          const nomeBD = existente?.disciplina ?? doAluno[0]?.disciplina ??
+            existentes.find((e) => AnaliseNotas.chaveDisciplina(e.disciplina) === chaveDisc)?.disciplina;
+          const mudancas = existente ? Object.keys(valores).filter((c) => this.mudou(valores[c], existente[c])) : [];
+          registos.set(id, {
+            id,
+            aluno,
+            chaveDisc,
+            disciplina: nomeBD ?? AnaliseNotas.nomeDisciplina(escolhida),
+            valores,
+            existente,
+            estado: !existente ? "nova" : mudancas.length ? "muda" : "igual",
+            linha: {
+              aluno_id: aluno.id,
+              turma_id: aluno.turma_id,
+              disciplina: nomeBD ?? AnaliseNotas.nomeDisciplina(escolhida),
+              periodo: Number(periodo),
+              tipo,
+              titulo: tipo === "final" ? `Avaliação Final do ${periodo}.º Período` : "Avaliação Intercalar",
+              data,
+              escala: "0-20",
+              criado_por: criadoPor || null,
+              ...valores,
+            },
+            // Em branco no ficheiro nunca apaga o que já estava gravado.
+            alteracoes: Object.fromEntries(mudancas.map((c) => [c, valores[c]])),
+          });
         });
       });
     });
-
-    return { registos, linhasIgnoradas };
+    return { registos: [...registos.values()], naoEncontrados, avisos };
   },
 
-  // Permite importar o mesmo período em vários ficheiros sucessivos, cada
-  // um mais completo que o anterior, sem duplicar avaliações: casa cada
-  // registo novo com uma avaliação já existente (mesmo aluno/disciplina/
-  // período/tipo) e, se encontrar, marca-o para UPDATE em vez de INSERT —
-  // os campos que o novo ficheiro traz preenchidos substituem os antigos,
-  // os que traz em branco mantêm o valor que já estava gravado.
-  prepararParaGravar(registos, avaliacoesExistentes) {
-    const CAMPOS_MESCLAVEIS = ["nota", "saber_ser", "saber_fazer", "saber_saber", "observacao"];
-    return registos.map((registo) => {
-      const existente = avaliacoesExistentes.find(
-        (e) =>
-          e.aluno_id === registo.aluno_id &&
-          e.disciplina === registo.disciplina &&
-          Number(e.periodo) === Number(registo.periodo) &&
-          e.tipo === registo.tipo,
-      );
-      if (!existente) return { ...registo, _acao: "nova" };
-      const mesclado = { ...registo };
-      CAMPOS_MESCLAVEIS.forEach((campo) => {
-        if (mesclado[campo] === null || mesclado[campo] === undefined) mesclado[campo] = existente[campo] ?? null;
-      });
-      return { ...mesclado, _acao: "atualiza", _id: existente.id };
-    });
+  // O valor novo é diferente do gravado? (vazio não conta como mudança)
+  mudou(novo, antigo) {
+    if (novo === null || novo === undefined) return false;
+    if (typeof novo === "number") return antigo === null || antigo === undefined || Math.abs(novo - Number(antigo)) > 0.006;
+    return this.texto(novo) !== this.texto(antigo);
+  },
+
+  // Pistas no nome do ficheiro: "Avaliações 1P Final.xlsx" -> 1.º P, final.
+  adivinhar(nomeFicheiro) {
+    const t = AnaliseNotas.normalizar(nomeFicheiro);
+    const p = t.match(/\b([123])\s?o?\s?(?:p\b|per|pint|pfin)/);
+    return {
+      periodo: p ? Number(p[1]) : null,
+      tipo: /interc/.test(t) ? "intercalar" : /final/.test(t) ? "final" : null,
+    };
   },
 };

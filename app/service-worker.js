@@ -1,4 +1,4 @@
-const CACHE_NAME = "direcao-turma-v50";
+const CACHE_NAME = "direcao-turma-v52";
 const PRECACHE = [
   "./",
   "index.html",
@@ -10,6 +10,7 @@ const PRECACHE = [
   "turmas-leciono.html",
   "perfil.html",
   "css/styles.css?v=1.1.22",
+  "css/notas.css?v=1.2.0",
   "js/core/config.js",
   "js/core/session.js",
   "js/core/auth.js",
@@ -28,13 +29,18 @@ const PRECACHE = [
   "js/services/scriptorium.service.js",
   "js/services/tarefas.service.js",
   "js/utils/dates.js",
+  "js/utils/analise-notas.js",
   "js/utils/importar-avaliacoes.js",
+  "js/components/importar-notas.js",
+  "js/components/notas-dashboard.js",
+  "js/components/conselho-turma.js",
   "manifest.json",
   "assets/logo.png",
   "assets/app-icon-192.png",
   "assets/app-icon-512.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js",
   "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+  "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js",
   "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js",
 ];
 

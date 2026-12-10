@@ -6,20 +6,24 @@
     <title>Turma — Direção de Turma</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
+    <link rel="stylesheet" href="css/notas.css?v=1.2.0" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="js/core/config.js"></script>
     <script src="js/core/session.js"></script>
     <script src="js/core/auth.js"></script>
     <script src="js/core/permissions.js"></script>
     <script src="js/utils/dates.js"></script>
+    <script src="js/utils/analise-notas.js"></script>
     <script src="js/utils/importar-avaliacoes.js"></script>
     <script src="js/services/turmas.service.js"></script>
     <script src="js/services/alunos.service.js"></script>
     <script src="js/services/professor-turmas.service.js"></script>
     <script src="js/services/documentos.service.js"></script>
     <script src="js/services/avaliacoes.service.js"></script>
+    <script src="js/components/importar-notas.js"></script>
+    <script src="js/components/conselho-turma.js"></script>
+    <script src="js/components/notas-dashboard.js"></script>
     <script src="js/pwa-install.js"></script>
   </head>
   <body class="dt-workspace dt-class-body">
@@ -59,6 +63,7 @@
           <a href="#alunos">Alunos</a>
           <a href="#documentos">Documentos</a>
           <a href="#avaliacoes" id="navAvaliacoes">Avaliações</a>
+          <a href="#conselho" id="navConselho">Conselho de Turma</a>
         </nav>
 
         <section class="dt-section dt-class-roster" id="alunos">
@@ -126,10 +131,11 @@
             <h2 id="avaliacoesTitle" style="margin: 2px 0 0">Avaliações</h2>
           </div>
           <div class="dt-aval-header-actions">
-            <button id="addAvaliacaoBtn" class="btn btn-primary">+ Registar avaliação</button>
+            <button id="addAvaliacaoBtn" class="btn btn-secondary">+ Registar avaliação</button>
             <button id="addAvaliacaoLoteBtn" class="btn btn-secondary">+ Registar em lote</button>
-            <button id="importarAvaliacoesBtn" class="btn btn-secondary" title="Cola ou carrega uma tabela com Saber Ser/Saber Fazer/Saber Saber/Nota/Comentário por disciplina">Importar de Excel</button>
-            <button id="exportarRelatorioBtn" class="btn btn-secondary" title="Gera um relatório de avaliação intercalar (um por aluno) para o período selecionado no filtro">Exportar relatório da turma</button>
+            <button id="importarAvaliacoesBtn" class="btn btn-primary">Importar notas</button>
+            <button id="conselhoTurmaBtn" class="btn btn-secondary">Conselho de Turma</button>
+            <button id="exportarRelatorioBtn" class="btn btn-secondary" title="Um relatório por aluno, com os comentários, para o momento escolhido no filtro">Relatórios por aluno</button>
             <button id="closeAvaliacoesBtn" class="icon-btn" title="Fechar" aria-label="Fechar">✕</button>
           </div>
         </div>
@@ -149,13 +155,8 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="avalFiltroPeriodo">Período</label>
-              <select id="avalFiltroPeriodo" class="form-control">
-                <option value="">Todos os períodos</option>
-                <option value="1">1.º Período</option>
-                <option value="2">2.º Período</option>
-                <option value="3">3.º Período</option>
-              </select>
+              <span class="imp-rotulo">Momentos (escolhe um ou vários)</span>
+              <div id="avalMomentos" class="ct-chips" role="group" aria-label="Momentos"></div>
             </div>
           </div>
 
@@ -168,8 +169,8 @@
 
           <nav class="dt-aval-tabs">
             <button type="button" class="ativo" data-view="lista">Avaliações</button>
-            <button type="button" data-view="evolucao">Evolução</button>
-            <button type="button" data-view="historico">Histórico</button>
+            <button type="button" data-view="evolucao">Por disciplina</button>
+            <button type="button" data-view="historico">Por aluno</button>
             <button type="button" data-view="dashboard">Dashboard</button>
           </nav>
 
@@ -177,38 +178,14 @@
             <div id="avaliacoesList" class="admin-list-container" style="max-height: none"></div>
           </section>
 
-          <section id="avalViewEvolucao" class="dt-aval-view">
-            <table class="dt-aval-grid">
-              <thead>
-                <tr>
-                  <th>Disciplina</th>
-                  <th>1.º Período</th>
-                  <th>2.º Período</th>
-                  <th>3.º Período</th>
-                </tr>
-              </thead>
-              <tbody id="evolucaoTableBody"></tbody>
-            </table>
-          </section>
+          <section id="avalViewEvolucao" class="dt-aval-view"><div id="evolucaoTabela"></div></section>
 
-          <section id="avalViewHistorico" class="dt-aval-view">
-            <table class="dt-aval-grid">
-              <thead>
-                <tr>
-                  <th>Aluno</th>
-                  <th>1.º Período</th>
-                  <th>2.º Período</th>
-                  <th>3.º Período</th>
-                </tr>
-              </thead>
-              <tbody id="historicoTableBody"></tbody>
-            </table>
-          </section>
+          <section id="avalViewHistorico" class="dt-aval-view"><div id="historicoTabela"></div></section>
 
           <section id="avalViewDashboard" class="dt-aval-view">
             <div class="dt-dash-grid">
               <div class="dt-dash-card">
-                <div class="dt-dash-card-title">Média por período</div>
+                <div class="dt-dash-card-title">Média por momento</div>
                 <div class="dt-dash-canvas-wrap"><canvas id="chartMediaPeriodo"></canvas></div>
               </div>
               <div class="dt-dash-card">
@@ -221,8 +198,8 @@
                 <div class="dt-dash-canvas-wrap dt-dash-canvas-wrap--lg"><canvas id="chartMediaDisciplina"></canvas></div>
               </div>
               <div class="dt-dash-card dt-dash-card--wide">
-                <div class="dt-dash-card-title">Comparação entre períodos, por disciplina</div>
-                <div class="dt-dash-canvas-wrap dt-dash-canvas-wrap--lg"><canvas id="chartComparacaoPeriodos"></canvas></div>
+                <div class="dt-dash-card-title">Média por aluno</div>
+                <div class="dt-dash-canvas-wrap dt-dash-canvas-wrap--lg"><canvas id="chartMediaAluno"></canvas></div>
               </div>
             </div>
             <p id="dashSemDados" class="dt-dash-empty" style="display: none">Sem avaliações para os filtros selecionados.</p>
@@ -273,6 +250,7 @@
                 <option value="projeto">Projeto</option>
                 <option value="ficha">Ficha</option>
                 <option value="intercalar" id="avalTipoIntercalarOpt">Avaliação Intercalar</option>
+                <option value="final">Avaliação Final de Período</option>
                 <option value="outro">Outro</option>
               </select>
             </div>
@@ -373,6 +351,7 @@
                 <option value="projeto">Projeto</option>
                 <option value="ficha">Ficha</option>
                 <option value="intercalar" id="loteTipoIntercalarOpt">Avaliação Intercalar</option>
+                <option value="final">Avaliação Final de Período</option>
                 <option value="outro">Outro</option>
               </select>
             </div>
@@ -419,125 +398,8 @@
       </div>
     </div>
 
-    <div id="avaliacaoImportarOverlay" class="dt-modal-overlay">
-      <div class="dt-modal dt-modal--full" role="dialog" aria-modal="true" aria-labelledby="avaliacaoImportarTitle">
-        <div class="dt-aval-header">
-          <div>
-            <div class="dt-eyebrow">Avaliações</div>
-            <h2 id="avaliacaoImportarTitle" style="margin: 2px 0 0">Importar avaliações intercalares de Excel</h2>
-          </div>
-          <div class="dt-aval-header-actions">
-            <button type="button" id="closeAvaliacaoImportarBtn" class="icon-btn" title="Fechar" aria-label="Fechar">✕</button>
-          </div>
-        </div>
-
-        <div class="dt-aval-body">
-          <p style="color: var(--text-muted); font-size: 13px; margin: 0 0 14px">
-            Cola abaixo os dados copiados do Excel (Ctrl+C na folha, Ctrl+V aqui) ou carrega o ficheiro .xlsx/.csv. Formato
-            esperado: 1.ª coluna com "número aluno" (ex: "604 Maria Silva"), seguida de um bloco de 5 colunas por disciplina —
-            Saber Ser, Saber Fazer, Saber Saber, Nota Final, Comentário — sempre pela mesma ordem (ver testeAvaliações.xlsx).
-          </p>
-
-          <details class="dt-import-exemplo">
-            <summary>Ver exemplo da melhor forma de preparar os dados para colar</summary>
-            <ul style="color: var(--text-muted); font-size: 13px; margin: 10px 0; padding-left: 18px">
-              <li><strong>Sem coluna de Turma.</strong> Esta importação já é feita dentro desta turma — se tiveres uma folha com
-                várias turmas misturadas (ex: "10.ºA1", "10.ºB1" na mesma tabela), separa-a antes por turma (filtra/copia só as
-                linhas de uma turma de cada vez) e repete "Colar dados" para cada uma. Uma folha com coluna de Turma desalinha
-                todos os blocos de disciplina em uma coluna.</li>
-              <li><strong>1.ª linha é sempre descartada</strong> (é o cabeçalho) — pode ter qualquer texto, mas tem de existir.</li>
-              <li>Células em branco são normais (ex: um aluno sem nota de "Saber Saber" ainda) — deixa o "tab" vazio, não apagues a coluna.</li>
-              <li>Números podem usar vírgula ou ponto decimal (ex: <code>13,5</code> ou <code>13.5</code>) — tal como o Excel em PT-PT copia.</li>
-              <li>A ordem dos blocos de 5 colunas (Saber Ser/Fazer/Saber/Nota Final/Comentário) tem de ser sempre a mesma — no
-                passo seguinte ("Disciplina de cada bloco") indicas a que disciplina corresponde cada bloco, pela posição.</li>
-            </ul>
-            <table class="dt-aval-grid dt-import-exemplo-tabela">
-              <thead>
-                <tr>
-                  <th rowspan="2">Aluno</th>
-                  <th colspan="5">Matemática</th>
-                  <th colspan="5">Inglês</th>
-                </tr>
-                <tr>
-                  <th>Saber Ser</th><th>Saber Fazer</th><th>Saber Saber</th><th>Nota Final</th><th>Comentário</th>
-                  <th>Saber Ser</th><th>Saber Fazer</th><th>Saber Saber</th><th>Nota Final</th><th>Comentário</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>604 Maria Silva</td>
-                  <td>14</td><td>15</td><td>12</td><td>13,5</td><td>Boa evolução este período.</td>
-                  <td>12</td><td>15</td><td>10</td><td>12</td><td>Precisa de trabalhar mais a oralidade.</td>
-                </tr>
-                <tr>
-                  <td>118 João Santos</td>
-                  <td>10</td><td>8</td><td><em>(vazio)</em></td><td>9</td><td>Tem faltado às aulas.</td>
-                  <td>16</td><td>18</td><td>14</td><td>16</td><td>Excelente participação.</td>
-                </tr>
-              </tbody>
-            </table>
-            <button type="button" id="importExemploUsarBtn" class="btn btn-secondary" style="margin-top: 10px">
-              Pôr este exemplo no campo "Colar dados"
-            </button>
-          </details>
-
-          <div class="form-group">
-            <label for="importColarTexto">Colar dados</label>
-            <textarea id="importColarTexto" class="form-control" rows="4" placeholder="Cola aqui (Ctrl+V) os dados copiados do Excel…"></textarea>
-          </div>
-
-          <div class="form-group">
-            <label for="importFicheiro">...ou carregar ficheiro (.xlsx, .xls, .csv)</label>
-            <input type="file" id="importFicheiro" accept=".xlsx,.xls,.csv" class="form-control" />
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="importPeriodo">Período</label>
-              <select id="importPeriodo" class="form-control">
-                <option value="1">1.º Período</option>
-                <option value="2">2.º Período</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="importData">Data</label>
-              <input type="date" id="importData" class="form-control" />
-            </div>
-          </div>
-
-          <div style="display: flex; gap: 8px; margin: 4px 0 16px">
-            <button type="button" id="importAnalisarBtn" class="btn btn-primary">Analisar dados</button>
-          </div>
-
-          <div id="importMsg"></div>
-
-          <div id="importMapeamentoSection" style="display: none">
-            <h3 class="app-card-title" style="margin-bottom: 6px">Disciplina de cada bloco de colunas</h3>
-            <p style="color: var(--text-muted); font-size: 13px; margin: 0 0 10px">
-              O ficheiro não indica o nome da disciplina de cada bloco — indica abaixo a qual corresponde cada um (pela ordem
-              das colunas). Deixa em branco para ignorar esse bloco.
-            </p>
-            <div id="importMapeamentoList" class="dt-lote-alunos-list" style="max-height: 220px"></div>
-            <div style="display: flex; gap: 8px; margin: 14px 0 16px">
-              <button type="button" id="importPreviewBtn" class="btn btn-secondary">Atualizar pré-visualização</button>
-            </div>
-          </div>
-
-          <div id="importPreviewSection" style="display: none">
-            <h3 class="app-card-title" style="margin-bottom: 6px">Pré-visualização</h3>
-            <div id="importPreviewResumo" style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px"></div>
-            <div id="importPreviewList" class="admin-list-container" style="max-height: 320px"></div>
-            <div style="display: flex; gap: 8px; margin-top: 16px">
-              <button type="button" id="importConfirmarBtn" class="btn btn-primary">Importar avaliações</button>
-              <button type="button" id="cancelarAvalImportarBtn" class="btn btn-secondary">Cancelar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.1.13
+      made by antonio.appleton | Departamento de Programação · v1.2.0
     </footer>
 
     <script>
@@ -728,6 +590,7 @@
             projeto: "Projeto",
             ficha: "Ficha",
             intercalar: "Avaliação Intercalar",
+            final: "Avaliação Final",
             outro: "Outro",
           };
 
@@ -758,15 +621,15 @@
           const avaliacaoLoteOverlayEl = document.getElementById("avaliacaoLoteOverlay");
           const avalFiltroAlunoEl = document.getElementById("avalFiltroAluno");
           const avalFiltroDisciplinaEl = document.getElementById("avalFiltroDisciplina");
-          const avalFiltroPeriodoEl = document.getElementById("avalFiltroPeriodo");
+          const seletorMomentos = criarSeletorMomentos(document.getElementById("avalMomentos"), () => renderAvaliacoesTudo());
           const avalAlunoEl = document.getElementById("avalAluno");
           const avalDisciplinasListEl = document.getElementById("avalDisciplinasList");
           const avalPeriodoFormEl = document.getElementById("avalPeriodoForm");
           const avalTipoEl = document.getElementById("avalTipo");
           const avalTipoIntercalarOptEl = document.getElementById("avalTipoIntercalarOpt");
           const avaliacoesListEl = document.getElementById("avaliacoesList");
-          const evolucaoTableBodyEl = document.getElementById("evolucaoTableBody");
-          const historicoTableBodyEl = document.getElementById("historicoTableBody");
+          const evolucaoTabelaEl = document.getElementById("evolucaoTabela");
+          const historicoTabelaEl = document.getElementById("historicoTabela");
 
           // Opções de aluno partilhadas pelo filtro e pelo formulário de registo.
           const opcoesAlunos = alunos
@@ -789,28 +652,19 @@
             avalFiltroDisciplinaEl.value = atual;
           }
 
-          function filtrar(lista, { ignorarPeriodo = false } = {}) {
+          function filtrar(lista) {
             const aluno = avalFiltroAlunoEl.value;
             const disciplina = avalFiltroDisciplinaEl.value;
-            const periodo = avalFiltroPeriodoEl.value;
             return lista.filter(
               (a) =>
                 (!aluno || a.aluno_id === aluno) &&
                 (!disciplina || a.disciplina === disciplina) &&
-                (ignorarPeriodo || !periodo || String(a.periodo) === periodo),
+                seletorMomentos.inclui(a),
             );
           }
 
           function renderResumo() {
-            const filtradas = filtrar(avaliacoes);
-            const notas20 = filtradas.filter(isEscala20).map((a) => a.nota);
-            const positivas = notas20.filter((n) => n >= 10).length;
-            const negativas = notas20.filter((n) => n < 10).length;
-            const m = media(notas20);
-            document.getElementById("avalResumoMedia").textContent = m === null ? "—" : formatNota(m);
-            document.getElementById("avalResumoCount").textContent = filtradas.length;
-            document.getElementById("avalResumoPositivas").textContent = positivas;
-            document.getElementById("avalResumoNegativas").textContent = negativas;
+            NotasDashboard.resumo("avalResumo", filtrar(avaliacoes), seletorMomentos);
           }
 
           function renderLista() {
@@ -849,243 +703,22 @@
           }
 
           function renderEvolucao() {
-            const base = filtrar(avaliacoes, { ignorarPeriodo: true });
-            const porDisciplina = new Map();
-            base.forEach((a) => {
-              if (!porDisciplina.has(a.disciplina)) porDisciplina.set(a.disciplina, { 1: [], 2: [], 3: [] });
-              if (isEscala20(a)) porDisciplina.get(a.disciplina)[a.periodo].push(a.nota);
-            });
-            const linhas = Array.from(porDisciplina.entries()).sort((a, b) => a[0].localeCompare(b[0], "pt"));
-            evolucaoTableBodyEl.innerHTML = linhas.length
-              ? linhas
-                  .map(([disciplina, porPeriodo]) => {
-                    const cols = [1, 2, 3]
-                      .map((p) => {
-                        const m = media(porPeriodo[p]);
-                        return `<td>${m === null ? "—" : formatNota(m)}</td>`;
-                      })
-                      .join("");
-                    return `<tr><td>${disciplina}</td>${cols}</tr>`;
-                  })
-                  .join("")
-              : `<tr><td colspan="4" style="color: var(--text-muted)">Sem dados para mostrar.</td></tr>`;
+            evolucaoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "disciplina", titulo: "Disciplina" });
           }
 
           function renderHistorico() {
-            const base = filtrar(avaliacoes, { ignorarPeriodo: true });
-            const porAluno = new Map();
-            base.forEach((a) => {
-              if (!porAluno.has(a.aluno_id)) porAluno.set(a.aluno_id, { 1: [], 2: [], 3: [] });
-              if (isEscala20(a)) porAluno.get(a.aluno_id)[a.periodo].push(a.nota);
-            });
-            const linhas = Array.from(porAluno.entries()).sort((a, b) => alunoNome(a[0]).localeCompare(alunoNome(b[0]), "pt"));
-            historicoTableBodyEl.innerHTML = linhas.length
-              ? linhas
-                  .map(([alunoId, porPeriodo]) => {
-                    const cols = [1, 2, 3]
-                      .map((p) => {
-                        const m = media(porPeriodo[p]);
-                        return `<td>${m === null ? "—" : formatNota(m)}</td>`;
-                      })
-                      .join("");
-                    return `<tr><td>${alunoNome(alunoId)}</td>${cols}</tr>`;
-                  })
-                  .join("")
-              : `<tr><td colspan="4" style="color: var(--text-muted)">Sem dados para mostrar.</td></tr>`;
+            historicoTabelaEl.innerHTML = AnaliseNotas.tabelaEvolucao(filtrar(avaliacoes), { por: "aluno", rotulo: alunoNome, titulo: "Aluno" });
           }
 
-          // Dashboard de avaliações — gráficos sobre os mesmos dados/filtros
-          // dos restantes separadores (ver filtrar/media/isEscala20, acima).
-          // Cores fixas (não vêm do tema): o verde/terracota da marca (--primary/
-          // --secondary) falham os testes de contraste e de "lê-se como cinza"
-          // para marcas de gráfico (validate_palette.js da skill de dataviz),
-          // por isso os períodos usam uma trinca azul/laranja/verde-água
-          // validada para daltonismo; positivas/negativas usam a paleta de
-          // estado (verde/vermelho), nunca reutilizada para outras séries.
-          const DASH_COR_PERIODO = { 1: "#2a78d6", 2: "#eb6834", 3: "#1baf7a" };
-          const DASH_COR_SERIE = "#2a78d6";
-          const DASH_COR_POSITIVA = "#0ca30c";
-          const DASH_COR_NEGATIVA = "#d03b3b";
-
-          function dashCssVar(nome) {
-            return getComputedStyle(document.body).getPropertyValue(nome).trim();
-          }
-
-          if (window.Chart) {
-            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-            Chart.defaults.color = dashCssVar("--text-muted");
-            Chart.defaults.plugins.tooltip.backgroundColor = "#20332f";
-            Chart.defaults.plugins.tooltip.titleColor = "#fff";
-            Chart.defaults.plugins.tooltip.bodyColor = "#fff";
-            Chart.defaults.plugins.tooltip.cornerRadius = 6;
-            Chart.defaults.plugins.tooltip.padding = 8;
-          }
-
-          // Plugin mínimo para legendas diretas sobre as barras (em vez de
-          // depender de chartjs-plugin-datalabels só para isto).
-          const dashValueLabels = {
-            id: "dashValueLabels",
-            afterDatasetsDraw(chart) {
-              const { ctx } = chart;
-              ctx.save();
-              ctx.font = `600 11px ${getComputedStyle(document.body).fontFamily}`;
-              ctx.fillStyle = dashCssVar("--text-main");
-              chart.data.datasets.forEach((dataset, di) => {
-                const meta = chart.getDatasetMeta(di);
-                if (meta.hidden) return;
-                meta.data.forEach((elemento, i) => {
-                  const valor = dataset.data[i];
-                  if (valor === null || valor === undefined) return;
-                  const texto = formatNota(valor);
-                  const pos = elemento.tooltipPosition();
-                  if (chart.config.options.indexAxis === "y") {
-                    ctx.textAlign = "left";
-                    ctx.textBaseline = "middle";
-                    ctx.fillText(texto, pos.x + 6, pos.y);
-                  } else {
-                    ctx.textAlign = "center";
-                    ctx.textBaseline = "bottom";
-                    ctx.fillText(texto, pos.x, pos.y - 4);
-                  }
-                });
-              });
-              ctx.restore();
-            },
-          };
-
-          let chartMediaPeriodo = null;
-          let chartMediaDisciplina = null;
-          let chartComparacaoPeriodos = null;
-          let chartPositivasNegativas = null;
-
-          function dashGrid() {
-            return { color: dashCssVar("--surface-border"), drawTicks: false };
-          }
-
+          // Só desenha com o separador à vista: o Chart.js precisa de medir a área.
           function renderDashboard() {
-            if (!window.Chart) return;
-            const avalViewDashboardEl = document.getElementById("avalViewDashboard");
-            if (!avalViewDashboardEl.classList.contains("ativo")) return;
-
-            const base = filtrar(avaliacoes, { ignorarPeriodo: true });
-            const comFiltroPeriodo = filtrar(avaliacoes);
+            if (!document.getElementById("avalViewDashboard").classList.contains("ativo")) return;
+            const base = filtrar(avaliacoes);
             document.getElementById("dashSemDados").style.display = base.length ? "none" : "block";
-
-            // 1) Média por período (ignora o filtro de período para poder comparar os três).
-            const porPeriodo = { 1: [], 2: [], 3: [] };
-            base.forEach((a) => {
-              if (isEscala20(a)) porPeriodo[a.periodo].push(a.nota);
-            });
-            const mediasPeriodo = [1, 2, 3].map((p) => media(porPeriodo[p]));
-
-            chartMediaPeriodo?.destroy();
-            chartMediaPeriodo = new Chart(document.getElementById("chartMediaPeriodo"), {
-              type: "bar",
-              data: {
-                labels: ["1.º Período", "2.º Período", "3.º Período"],
-                datasets: [{ data: mediasPeriodo, backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 56 }],
-              },
-              options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  y: { beginAtZero: true, max: 20, grid: dashGrid() },
-                  x: { grid: { display: false } },
-                },
-              },
-              plugins: [dashValueLabels],
-            });
-
-            // 2) Positivas vs. negativas (respeita todos os filtros, incl. período).
-            const notas20 = comFiltroPeriodo.filter(isEscala20).map((a) => a.nota);
-            const positivas = notas20.filter((n) => n >= 10).length;
-            const negativas = notas20.filter((n) => n < 10).length;
-            const totalNotas = positivas + negativas;
-
-            chartPositivasNegativas?.destroy();
-            chartPositivasNegativas = new Chart(document.getElementById("chartPositivasNegativas"), {
-              type: "doughnut",
-              data: {
-                labels: ["Positivas", "Negativas"],
-                datasets: [{ data: [positivas, negativas], backgroundColor: [DASH_COR_POSITIVA, DASH_COR_NEGATIVA], borderColor: "#fff", borderWidth: 2 }],
-              },
-              options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-              },
-            });
-            const pct = (n) => (totalNotas ? Math.round((n / totalNotas) * 100) : 0);
-            document.getElementById("dashPositivasLegenda").innerHTML = totalNotas
-              ? `<span><i style="background:${DASH_COR_POSITIVA}"></i>Positivas: ${positivas} (${pct(positivas)}%)</span><span><i style="background:${DASH_COR_NEGATIVA}"></i>Negativas: ${negativas} (${pct(negativas)}%)</span>`
-              : "";
-
-            // 3) Média por disciplina (respeita o filtro de período, se escolhido).
-            const porDisciplinaSimples = new Map();
-            comFiltroPeriodo.forEach((a) => {
-              if (!isEscala20(a)) return;
-              if (!porDisciplinaSimples.has(a.disciplina)) porDisciplinaSimples.set(a.disciplina, []);
-              porDisciplinaSimples.get(a.disciplina).push(a.nota);
-            });
-            const linhasDisciplina = Array.from(porDisciplinaSimples.entries())
-              .map(([disciplina, notas]) => [disciplina, media(notas)])
-              .sort((a, b) => b[1] - a[1]);
-
-            chartMediaDisciplina?.destroy();
-            chartMediaDisciplina = new Chart(document.getElementById("chartMediaDisciplina"), {
-              type: "bar",
-              data: {
-                labels: linhasDisciplina.map(([d]) => d),
-                datasets: [{ data: linhasDisciplina.map(([, m]) => m), backgroundColor: DASH_COR_SERIE, borderRadius: 4, maxBarThickness: 22 }],
-              },
-              options: {
-                indexAxis: "y",
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  x: { beginAtZero: true, max: 20, grid: dashGrid() },
-                  y: { grid: { display: false } },
-                },
-              },
-              plugins: [dashValueLabels],
-            });
-
-            // 4) Comparação entre períodos, por disciplina (mesma agregação da vista "Evolução").
-            const porDisciplinaPeriodo = new Map();
-            base.forEach((a) => {
-              if (!porDisciplinaPeriodo.has(a.disciplina)) porDisciplinaPeriodo.set(a.disciplina, { 1: [], 2: [], 3: [] });
-              if (isEscala20(a)) porDisciplinaPeriodo.get(a.disciplina)[a.periodo].push(a.nota);
-            });
-            const disciplinasOrdenadas = Array.from(porDisciplinaPeriodo.keys()).sort((a, b) => a.localeCompare(b, "pt"));
-
-            chartComparacaoPeriodos?.destroy();
-            chartComparacaoPeriodos = new Chart(document.getElementById("chartComparacaoPeriodos"), {
-              type: "bar",
-              data: {
-                labels: disciplinasOrdenadas,
-                datasets: [1, 2, 3].map((p) => ({
-                  label: `${p}.º Período`,
-                  data: disciplinasOrdenadas.map((d) => media(porDisciplinaPeriodo.get(d)[p])),
-                  backgroundColor: DASH_COR_PERIODO[p],
-                  borderRadius: 4,
-                  borderColor: "#fff",
-                  borderWidth: 1,
-                })),
-              },
-              options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                  legend: { display: true, position: "top", labels: { usePointStyle: true, pointStyle: "rectRounded", boxWidth: 10 } },
-                },
-                scales: {
-                  y: { beginAtZero: true, max: 20, grid: dashGrid() },
-                  x: { grid: { display: false } },
-                },
-              },
-            });
+            NotasDashboard.mediaPorMomento("chartMediaPeriodo", base, seletorMomentos);
+            NotasDashboard.positivasNegativas("chartPositivasNegativas", "dashPositivasLegenda", base, seletorMomentos);
+            NotasDashboard.porGrupo("chartMediaDisciplina", base, seletorMomentos, NotasDashboard.nomesDisciplinas(base), (n) => AnaliseNotas.ordenarDisciplinas(n));
+            NotasDashboard.porGrupo("chartMediaAluno", base, seletorMomentos, (alunoId) => alunoNome(alunoId));
           }
 
           function renderAvaliacoesTudo() {
@@ -1099,6 +732,7 @@
           async function carregarAvaliacoes() {
             avaliacoes = await AvaliacoesService.getByTurma(turmaId);
             await carregarDisciplinasDatalist();
+            seletorMomentos.atualizar(avaliacoes);
             renderAvaliacoesTudo();
           }
 
@@ -1136,7 +770,7 @@
             });
           });
 
-          [avalFiltroAlunoEl, avalFiltroDisciplinaEl, avalFiltroPeriodoEl].forEach((el) =>
+          [avalFiltroAlunoEl, avalFiltroDisciplinaEl].forEach((el) =>
             el.addEventListener("change", renderAvaliacoesTudo),
           );
 
@@ -1154,21 +788,23 @@
           // disciplinas não couber numa só), com a turma inteira num só
           // documento (via impressão/"Guardar como PDF" do browser, para não
           // depender de bibliotecas externas). Usa as avaliações já
-          // carregadas (tipo "intercalar") no período escolhido no filtro.
+          // carregadas do momento (intercalar ou final) escolhido no filtro.
           // Cada disciplina ocupa um bloco de 3 linhas (Saber Ser/Saber
           // Fazer/Saber Saber), tal como no modelo — mostradas mesmo sem
           // valor, para manter a grelha igual. Não existe (ainda) "Média
           // Oficial" no modelo de dados (só a nossa própria média), por isso
           // o relatório mostra apenas "Média Interna".
           function gerarRelatorioTurma() {
-            const periodo = avalFiltroPeriodoEl.value;
-            if (!periodo) {
-              alert("Seleciona um período (no filtro acima) para gerar o relatório da turma.");
+            const formais = seletorMomentos.selecionados().filter((m) => m.formal);
+            if (formais.length !== 1) {
+              alert("Os relatórios são de um só momento. Deixa ligado apenas um (ex: 1.º P · Final) e tenta de novo.");
               return;
             }
+            const { id: momentoId, periodo, tipo } = formais[0];
+            const tipoLabel = tipo === "final" ? "Final" : "Intercalar";
             const porAluno = new Map();
             avaliacoes
-              .filter((a) => a.tipo === "intercalar" && String(a.periodo) === periodo)
+              .filter((a) => AnaliseNotas.momentoDe(a).id === momentoId)
               .forEach((a) => {
                 if (!porAluno.has(a.aluno_id)) porAluno.set(a.aluno_id, []);
                 porAluno.get(a.aluno_id).push(a);
@@ -1179,7 +815,7 @@
               .sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
 
             if (!alunosComDados.length) {
-              alert("Não há avaliações intercalares registadas para este período.");
+              alert("Não há notas registadas para este momento.");
               return;
             }
 
@@ -1216,7 +852,7 @@
                   <header class="rel-header">
                     <img src="${logoUrl}" alt="" class="rel-logo" />
                     <div class="rel-titulo">
-                      <h1>Relatório de Avaliação Intercalar - ${escapeHtml(periodoLabel)} Intercalar</h1>
+                      <h1>Relatório de Avaliação ${tipoLabel} - ${escapeHtml(periodoLabel)}</h1>
                       <p>${escapeHtml(anoLetivo)}</p>
                     </div>
                   </header>
@@ -1240,11 +876,13 @@
               })
               .join("");
 
+            // As etiquetas de fecho vão com "<\/": senão o Live Server injeta o
+            // seu script no meio desta string e a página deixa de carregar.
             const html = `<!doctype html>
               <html lang="pt">
               <head>
                 <meta charset="utf-8" />
-                <title>Relatório de Avaliação Intercalar — ${escapeHtml(turmaLabel)}</title>
+                <title>Relatório de Avaliação ${tipoLabel} — ${escapeHtml(turmaLabel)}</title>
                 <style>
                   * { box-sizing: border-box; }
                   body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; margin: 0; }
@@ -1278,9 +916,9 @@
                     .rel-pagina { padding: 0; }
                   }
                 </style>
-              </head>
-              <body>${paginas}</body>
-              </html>`;
+              <\/head>
+              <body>${paginas}<\/body>
+              <\/html>`;
 
             const janela = window.open("", "_blank");
             if (!janela) {
@@ -1295,239 +933,36 @@
 
           document.getElementById("exportarRelatorioBtn").addEventListener("click", gerarRelatorioTurma);
 
-          // Importação em massa de avaliações intercalares a partir de Excel
-          // (colado ou carregado) — ver app/js/utils/importar-avaliacoes.js
-          // para o parsing/matching puro; aqui é só a ligação à UI e ao
-          // Supabase.
-          const avaliacaoImportarOverlayEl = document.getElementById("avaliacaoImportarOverlay");
-          const importMapeamentoSectionEl = document.getElementById("importMapeamentoSection");
-          const importMapeamentoListEl = document.getElementById("importMapeamentoList");
-          const importPreviewSectionEl = document.getElementById("importPreviewSection");
-          const importPreviewResumoEl = document.getElementById("importPreviewResumo");
-          const importPreviewListEl = document.getElementById("importPreviewList");
-          const importMsgEl = document.getElementById("importMsg");
-
-          let importDadosLinhas = []; // linhas de dados (sem cabeçalho)
-          let importRegistosPreview = [];
-
-          function abrirAvaliacaoImportarOverlay() {
-            document.getElementById("importColarTexto").value = "";
-            document.getElementById("importFicheiro").value = "";
-            document.getElementById("importData").value = new Date().toISOString().slice(0, 10);
-            importMsgEl.innerHTML = "";
-            importMapeamentoSectionEl.style.display = "none";
-            importPreviewSectionEl.style.display = "none";
-            importDadosLinhas = [];
-            importRegistosPreview = [];
-            avaliacaoImportarOverlayEl.classList.add("aberto");
+          // Importação e Conselho de Turma abrangem as turmas do mesmo ano a que o
+          // professor tem acesso: o ficheiro de notas costuma trazê-las juntas.
+          async function turmasDoAno() {
+            const todas = await TurmasService.getAll();
+            return todas.filter((t) => t.ano === turma.ano && canAccessTurma(professor, t, minhasTurmaIds || []));
           }
 
-          function fecharAvaliacaoImportarOverlay() {
-            avaliacaoImportarOverlayEl.classList.remove("aberto");
+          async function abrirImportacao() {
+            ImportarNotas.abrir({ turmas: await turmasDoAno(), professor, aoGuardar: carregarAvaliacoes });
           }
 
-          // Exemplo de "Colar dados" (ver <details class="dt-import-exemplo">
-          // acima) — mesmo texto da tabela mostrada, em TSV (tal como o
-          // Excel copia), para quem quiser experimentar o fluxo completo
-          // sem precisar de recriar os tabs à mão.
-          document.getElementById("importExemploUsarBtn").addEventListener("click", () => {
-            const exemploTsv = [
-              ["Aluno", "Saber Ser", "Saber Fazer", "Saber Saber", "Nota Final", "Comentário", "Saber Ser", "Saber Fazer", "Saber Saber", "Nota Final", "Comentário"],
-              ["604 Maria Silva", "14", "15", "12", "13,5", "Boa evolução este período.", "12", "15", "10", "12", "Precisa de trabalhar mais a oralidade."],
-              ["118 João Santos", "10", "8", "", "9", "Tem faltado às aulas.", "16", "18", "14", "16", "Excelente participação."],
-            ]
-              .map((linha) => linha.join("\t"))
-              .join("\n");
-            document.getElementById("importColarTexto").value = exemploTsv;
-          });
-
-          document.getElementById("importarAvaliacoesBtn").addEventListener("click", abrirAvaliacaoImportarOverlay);
-          document.getElementById("closeAvaliacaoImportarBtn").addEventListener("click", fecharAvaliacaoImportarOverlay);
-          document.getElementById("cancelarAvalImportarBtn").addEventListener("click", fecharAvaliacaoImportarOverlay);
-          avaliacaoImportarOverlayEl.addEventListener("click", (event) => {
-            if (event.target === avaliacaoImportarOverlayEl) fecharAvaliacaoImportarOverlay();
-          });
-
-          function lerFicheiroComoLinhas(ficheiro) {
-            return new Promise((resolve, reject) => {
-              const leitor = new FileReader();
-              leitor.onload = () => {
-                try {
-                  const dados = new Uint8Array(leitor.result);
-                  const livro = XLSX.read(dados, { type: "array" });
-                  const folha = livro.Sheets[livro.SheetNames[0]];
-                  resolve(XLSX.utils.sheet_to_json(folha, { header: 1, raw: true, defval: null }));
-                } catch (err) {
-                  reject(err);
-                }
-              };
-              leitor.onerror = () => reject(leitor.error);
-              leitor.readAsArrayBuffer(ficheiro);
-            });
+          async function abrirConselho() {
+            ConselhoTurma.abrir({ turmas: await turmasDoAno(), selecionadas: [turmaId] });
           }
 
-          // Lista de disciplinas já conhecidas desta turma (mesma fonte do
-          // datalist do formulário individual) — usada só como sugestão
-          // inicial no mapeamento de blocos, o DT pode sempre corrigir.
-          function disciplinasConhecidas() {
-            return Array.from(avalDisciplinasListEl.querySelectorAll("option")).map((o) => o.value);
-          }
-
-          function renderMapeamentoBlocos(numBlocos) {
-            const sugestoes = disciplinasConhecidas();
-            importMapeamentoListEl.innerHTML = Array.from({ length: numBlocos })
-              .map((_, i) => {
-                const sugestao = sugestoes.length === numBlocos ? sugestoes[i] : "";
-                return `
-                <div class="dt-lote-aluno-row">
-                  <span class="dt-lote-aluno-nome">Bloco ${i + 1}</span>
-                  <input type="text" class="form-control import-bloco-disciplina" list="avalDisciplinasList" data-bloco="${i}" value="${escapeHtml(sugestao)}" placeholder="Disciplina (ou deixa em branco para ignorar)" />
-                </div>`;
-              })
-              .join("");
-          }
-
-          document.getElementById("importAnalisarBtn").addEventListener("click", async () => {
-            importMsgEl.innerHTML = "";
-            importMapeamentoSectionEl.style.display = "none";
-            importPreviewSectionEl.style.display = "none";
-
-            const ficheiro = document.getElementById("importFicheiro").files[0];
-            const texto = document.getElementById("importColarTexto").value;
-
-            try {
-              const linhas = ficheiro ? await lerFicheiroComoLinhas(ficheiro) : ImportarAvaliacoes.parseTextoColado(texto);
-              if (!linhas || linhas.length < 2) {
-                importMsgEl.innerHTML = '<div class="alert alert-error">Não há dados suficientes — cola o texto copiado do Excel ou carrega um ficheiro, incluindo a linha de cabeçalho.</div>';
-                return;
-              }
-              const numBlocos = ImportarAvaliacoes.contarBlocos(linhas);
-              if (!numBlocos) {
-                importMsgEl.innerHTML = '<div class="alert alert-error">Não foi possível identificar blocos de disciplina (Saber Ser/Saber Fazer/Saber Saber/Nota Final/Comentário). Confirma o formato dos dados.</div>';
-                return;
-              }
-              importDadosLinhas = linhas.slice(1);
-              renderMapeamentoBlocos(numBlocos);
-              importMapeamentoSectionEl.style.display = "block";
-              importMsgEl.innerHTML = `<div class="alert alert-success">${importDadosLinhas.length} linha${importDadosLinhas.length === 1 ? "" : "s"} de alunos e ${numBlocos} bloco${numBlocos === 1 ? "" : "s"} de disciplina encontrados. Confirma a disciplina de cada bloco abaixo.</div>`;
-            } catch (err) {
-              console.error(err);
-              importMsgEl.innerHTML = '<div class="alert alert-error">Erro ao ler os dados. Confirma o formato do ficheiro/texto colado.</div>';
-            }
-          });
-
-          document.getElementById("importPreviewBtn").addEventListener("click", () => {
-            const periodo = document.getElementById("importPeriodo").value;
-            const data = document.getElementById("importData").value;
-            if (!data) {
-              importMsgEl.innerHTML = '<div class="alert alert-error">Indica a data da avaliação.</div>';
-              return;
-            }
-            const disciplinasPorBloco = Array.from(importMapeamentoListEl.querySelectorAll(".import-bloco-disciplina")).map(
-              (input) => input.value.trim() || null,
-            );
-            if (!disciplinasPorBloco.some(Boolean)) {
-              importMsgEl.innerHTML = '<div class="alert alert-error">Indica a disciplina de pelo menos um bloco.</div>';
-              return;
-            }
-
-            const { registos, linhasIgnoradas } = ImportarAvaliacoes.construirRegistos({
-              linhasDados: importDadosLinhas,
-              disciplinasPorBloco,
-              alunos,
-              turmaId,
-              periodo,
-              data,
-              criadoPor: professor?.id || null,
-            });
-
-            // Casa com avaliações já registadas (mesmo aluno/disciplina/
-            // período/tipo) para não duplicar ao importar vários Excel
-            // sucessivos — ver ImportarAvaliacoes.prepararParaGravar.
-            importRegistosPreview = ImportarAvaliacoes.prepararParaGravar(registos, avaliacoes);
-
-            const alunosEnvolvidos = new Set(registos.map((r) => r.aluno_id)).size;
-            const novosCount = importRegistosPreview.filter((r) => r._acao === "nova").length;
-            const atualizaCount = importRegistosPreview.filter((r) => r._acao === "atualiza").length;
-            const avisoIgnoradas = linhasIgnoradas.length
-              ? ` ⚠ ${linhasIgnoradas.length} linha${linhasIgnoradas.length === 1 ? "" : "s"} ignorada${linhasIgnoradas.length === 1 ? "" : "s"} por não encontrar o aluno (${linhasIgnoradas.map((l) => `"${l.texto}"`).join(", ")}).`
-              : "";
-            importPreviewResumoEl.innerHTML = `${importRegistosPreview.length} avaliaç${importRegistosPreview.length === 1 ? "ão" : "ões"} de ${alunosEnvolvidos} aluno${alunosEnvolvidos === 1 ? "" : "s"} prontas a importar — ${novosCount} nova${novosCount === 1 ? "" : "s"}, ${atualizaCount} a atualizar avaliação já existente (sem duplicar).${avisoIgnoradas}`;
-
-            importPreviewListEl.innerHTML = importRegistosPreview.length
-              ? importRegistosPreview
-                  .map((r, i) => {
-                    const badgeAcao =
-                      r._acao === "atualiza"
-                        ? `<span class="badge badge-neutral" title="Já existe uma avaliação desta disciplina para este aluno/período — os campos em branco neste ficheiro mantêm o valor anterior">Atualiza</span>`
-                        : `<span class="badge badge-positiva">Nova</span>`;
-                    return `
-                  <div class="admin-list-item" data-index="${i}">
-                    <div>
-                      <strong>${escapeHtml(r.aluno_nome)}</strong> ${badgeAcao}
-                      <span style="color: var(--text-muted); font-size: 12px; display: block">
-                        ${escapeHtml(r.disciplina)} · Nota: ${typeof r.nota === "number" ? formatNota(r.nota) : "—"}
-                        ${[r.saber_ser, r.saber_fazer, r.saber_saber].some((v) => typeof v === "number") ? ` · Saber Ser/Fazer/Saber: ${r.saber_ser ?? "—"}/${r.saber_fazer ?? "—"}/${r.saber_saber ?? "—"}` : ""}
-                        ${r.observacao ? ` · ${escapeHtml(r.observacao.slice(0, 80))}${r.observacao.length > 80 ? "…" : ""}` : ""}
-                      </span>
-                    </div>
-                    <button type="button" class="icon-btn danger remover-import-btn" title="Remover da importação">✕</button>
-                  </div>`;
-                  })
-                  .join("")
-              : '<div class="admin-list-item" style="color: var(--text-muted)">Sem registos para importar com este mapeamento.</div>';
-
-            importPreviewSectionEl.style.display = "block";
-          });
-
-          importPreviewListEl.addEventListener("click", (event) => {
-            const item = event.target.closest(".admin-list-item[data-index]");
-            if (!item || !event.target.closest(".remover-import-btn")) return;
-            const indice = Number(item.dataset.index);
-            importRegistosPreview.splice(indice, 1);
-            item.remove();
-            importPreviewListEl.querySelectorAll(".admin-list-item[data-index]").forEach((el, i) => (el.dataset.index = i));
-            const novosRestantes = importRegistosPreview.filter((r) => r._acao === "nova").length;
-            const atualizaRestantes = importRegistosPreview.filter((r) => r._acao === "atualiza").length;
-            importPreviewResumoEl.textContent = `${importRegistosPreview.length} avaliaç${importRegistosPreview.length === 1 ? "ão" : "ões"} prontas a importar — ${novosRestantes} nova${novosRestantes === 1 ? "" : "s"}, ${atualizaRestantes} a atualizar.`;
-          });
-
-          document.getElementById("importConfirmarBtn").addEventListener("click", async () => {
-            if (!importRegistosPreview.length) {
-              importMsgEl.innerHTML = '<div class="alert alert-error">Não há registos para importar.</div>';
-              return;
-            }
-            try {
-              const novos = importRegistosPreview
-                .filter((r) => r._acao === "nova")
-                .map(({ aluno_nome, _acao, ...resto }) => resto);
-              const atualizacoes = importRegistosPreview.filter((r) => r._acao === "atualiza");
-              if (novos.length) await AvaliacoesService.createMany(novos);
-              await Promise.all(
-                atualizacoes.map((r) =>
-                  AvaliacoesService.update(r._id, {
-                    data: r.data,
-                    nota: r.nota,
-                    escala: r.escala,
-                    saber_ser: r.saber_ser,
-                    saber_fazer: r.saber_fazer,
-                    saber_saber: r.saber_saber,
-                    observacao: r.observacao,
-                  }),
-                ),
-              );
-              fecharAvaliacaoImportarOverlay();
-              await carregarAvaliacoes();
-            } catch (err) {
-              console.error(err);
-              importMsgEl.innerHTML = '<div class="alert alert-error">Erro ao importar avaliações.</div>';
-            }
+          const aoFalhar = (err) => {
+            console.error(err);
+            alert("Não foi possível abrir. Verifica a ligação e tenta de novo.");
+          };
+          document.getElementById("importarAvaliacoesBtn").addEventListener("click", () => abrirImportacao().catch(aoFalhar));
+          document.getElementById("conselhoTurmaBtn").addEventListener("click", () => abrirConselho().catch(aoFalhar));
+          document.getElementById("navConselho").addEventListener("click", (event) => {
+            event.preventDefault();
+            abrirConselho().catch(aoFalhar);
           });
 
           const avalDominiosGroupEl = document.getElementById("avalDominiosGroup");
 
           function atualizarDominiosVisiveis() {
-            avalDominiosGroupEl.style.display = avalTipoEl.value === "intercalar" ? "flex" : "none";
+            avalDominiosGroupEl.style.display = ["intercalar", "final"].includes(avalTipoEl.value) ? "flex" : "none";
           }
 
           function atualizarOpcaoIntercalar() {
@@ -1608,8 +1043,7 @@
 
           document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
-            if (avaliacaoImportarOverlayEl.classList.contains("aberto")) fecharAvaliacaoImportarOverlay();
-            else if (avaliacaoLoteOverlayEl.classList.contains("aberto")) fecharAvaliacaoLoteForm();
+            if (avaliacaoLoteOverlayEl.classList.contains("aberto")) fecharAvaliacaoLoteForm();
             else if (avaliacaoFormOverlayEl.classList.contains("aberto")) fecharAvaliacaoForm();
             else if (avaliacoesOverlayEl.classList.contains("aberto")) fecharAvaliacoesOverlay();
           });
@@ -1690,9 +1124,9 @@
               nota: Number.isFinite(nota) ? nota : null,
               escala: document.getElementById("avalEscala").value.trim() || "0-20",
               peso: document.getElementById("avalPeso").value ? Number(document.getElementById("avalPeso").value) : null,
-              saber_ser: tipo === "intercalar" ? numeroOuNull("avalSaberSer") : null,
-              saber_fazer: tipo === "intercalar" ? numeroOuNull("avalSaberFazer") : null,
-              saber_saber: tipo === "intercalar" ? numeroOuNull("avalSaberSaber") : null,
+              saber_ser: ["intercalar", "final"].includes(tipo) ? numeroOuNull("avalSaberSer") : null,
+              saber_fazer: ["intercalar", "final"].includes(tipo) ? numeroOuNull("avalSaberFazer") : null,
+              saber_saber: ["intercalar", "final"].includes(tipo) ? numeroOuNull("avalSaberSaber") : null,
               observacao: document.getElementById("avalObservacao").value.trim() || null,
               criado_por: professor?.id || null,
             };
