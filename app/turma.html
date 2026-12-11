@@ -401,7 +401,7 @@
     </div>
 
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.3.0
+      made by antonio.appleton | Departamento de Programação · v1.3.1
     </footer>
 
     <script>
@@ -810,9 +810,11 @@
           // documento (via impressão/"Guardar como PDF" do browser, para não
           // depender de bibliotecas externas). Usa as avaliações já
           // carregadas do momento (intercalar ou final) escolhido no filtro.
-          // Cada disciplina ocupa um bloco de 3 linhas (Saber Ser/Saber
-          // Fazer/Saber Saber), tal como no modelo — mostradas mesmo sem
-          // valor, para manter a grelha igual. Não existe (ainda) "Média
+          // Cada disciplina é uma só linha da tabela, com os três domínios
+          // empilhados na mesma célula (mostrados mesmo sem valor): assim os
+          // traços ficam alinhados seja qual for o tamanho do comentário. Os
+          // tamanhos estão em "em" para ajustarPaginas() poder reduzir a letra
+          // de um aluno até caber numa página. Não existe (ainda) "Média
           // Oficial" no modelo de dados (só a nossa própria média), por isso
           // o relatório mostra apenas "Média Interna".
           function gerarRelatorioTurma() {
@@ -858,14 +860,16 @@
                 const linhas = registos
                   .map(
                     (r) => `
-                  <tr class="rel-bloco-inicio">
-                    <td class="rel-disciplina" rowspan="3">${escapeHtml(r.disciplina)}</td>
-                    <td class="rel-nota" rowspan="3">${typeof r.nota === "number" ? formatNota(r.nota) : "—"}</td>
-                    <td class="rel-dominio"><span>Saber Ser</span><span>${dominio(r.saber_ser)}</span></td>
-                    <td class="rel-comentario" rowspan="3">${escapeHtml(r.observacao || "")}</td>
-                  </tr>
-                  <tr><td class="rel-dominio"><span>Saber Fazer</span><span>${dominio(r.saber_fazer)}</span></td></tr>
-                  <tr><td class="rel-dominio rel-dominio-fim"><span>Saber Saber</span><span>${dominio(r.saber_saber)}</span></td></tr>`,
+                  <tr>
+                    <td class="rel-disciplina">${escapeHtml(r.disciplina)}</td>
+                    <td class="rel-nota">${typeof r.nota === "number" ? formatNota(r.nota) : "—"}</td>
+                    <td>
+                      <div class="rel-dominio"><span>Saber Ser</span><span>${dominio(r.saber_ser)}</span></div>
+                      <div class="rel-dominio"><span>Saber Fazer</span><span>${dominio(r.saber_fazer)}</span></div>
+                      <div class="rel-dominio"><span>Saber Saber</span><span>${dominio(r.saber_saber)}</span></div>
+                    </td>
+                    <td class="rel-comentario">${escapeHtml(r.observacao || "")}</td>
+                  </tr>`,
                   )
                   .join("");
                 return `
@@ -885,14 +889,14 @@
                     <thead><tr><th class="rel-col-disciplina"></th><th class="rel-col-nota">Nota</th><th class="rel-col-dominios">Elementos de avaliação</th><th class="rel-col-comentario">Comentário</th></tr></thead>
                     <tbody>${linhas}</tbody>
                   </table>
-                  <div class="rel-resumo">
-                    <div class="rel-media-linha"><span>Média Interna</span><strong>${mediaAluno === null ? "—" : formatNota(mediaAluno)}</strong></div>
-                  </div>
+                  <div class="rel-fecho">
+                  <div class="rel-media-linha"><span>Média Interna</span><strong>${mediaAluno === null ? "—" : formatNota(mediaAluno)}</strong></div>
                   <div class="rel-assinaturas">
-                    <div class="rel-assinatura"><div class="rel-linha"></div><span>O Diretor de Turma</span><span>Data: ___ / ___ / ______</span></div>
-                    <div class="rel-assinatura"><div class="rel-linha"></div><span>O Encarregado de Educação</span><span>Data: ___ / ___ / ______</span></div>
+                    <div class="rel-assinatura"><span>O Diretor de Turma</span><span>Data: ___ / ___ / ______</span></div>
+                    <div class="rel-assinatura"><span>O Encarregado de Educação</span><span>Data: ___ / ___ / ______</span></div>
                   </div>
                   <footer class="rel-footer">Gerado em ${escapeHtml(geradoEm)}</footer>
+                  </div>
                 </section>`;
               })
               .join("");
@@ -906,35 +910,36 @@
                 <title>Relatório de Avaliação ${tipoLabel} — ${escapeHtml(turmaLabel)}</title>
                 <style>
                   * { box-sizing: border-box; }
-                  body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; margin: 0; }
-                  .rel-pagina { padding: 28px 36px; page-break-after: always; }
-                  .rel-pagina:last-child { page-break-after: auto; }
-                  .rel-header { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; text-align: center; border-bottom: 2px solid #1a1a1a; padding-bottom: 10px; margin-bottom: 14px; }
-                  .rel-logo { width: 52px; height: 52px; object-fit: contain; }
-                  .rel-titulo h1 { font-size: 15px; margin: 0; font-weight: 700; }
-                  .rel-titulo p { font-size: 13px; margin: 3px 0 0; color: #333; }
-                  .rel-aluno { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; padding-bottom: 4px; margin-bottom: 12px; border-bottom: 3px double #1a1a1a; }
-                  .rel-tabela { width: 100%; border-collapse: collapse; border-top: 1px solid #333; font-size: 11.5px; }
-                  .rel-tabela th { padding: 4px 8px 8px; text-align: left; font-weight: 700; font-size: 11px; border-bottom: 1px solid #333; }
-                  .rel-tabela td { padding: 5px 8px; text-align: left; vertical-align: middle; }
-                  .rel-col-nota, .rel-nota { width: 50px; text-align: center; }
-                  .rel-col-dominios { width: 150px; }
-                  .rel-disciplina { font-weight: 700; border-bottom: 1px solid #333; }
-                  .rel-nota { color: #888; font-weight: 600; border-bottom: 1px solid #333; }
-                  .rel-comentario { font-size: 11px; color: #222; border-bottom: 1px solid #333; }
-                  .rel-dominio { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; }
+                  body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; margin: 0; padding: 28px 0; }
+                  .rel-pagina { width: 182mm; margin: 0 auto 40px; font-size: 11.5px; line-height: 1.25; }
+                  .rel-header { display: grid; grid-template-columns: 5em 1fr 5em; align-items: center; text-align: center; border-bottom: 2px solid #1a1a1a; padding-bottom: .7em; margin-bottom: 1em; }
+                  .rel-logo { width: 4.4em; height: 4.4em; object-fit: contain; }
+                  .rel-titulo h1 { font-size: 1.35em; margin: 0; }
+                  .rel-titulo p { font-size: 1.15em; margin: .2em 0 0; color: #333; }
+                  .rel-aluno { display: flex; justify-content: space-between; align-items: baseline; gap: 2em; font-size: 1.15em; padding-bottom: .3em; margin-bottom: .8em; border-bottom: 3px double #1a1a1a; }
+                  .rel-tabela { width: 100%; table-layout: fixed; border-collapse: collapse; border-top: 1px solid #333; }
+                  .rel-tabela th, .rel-tabela td { padding: .45em .7em; text-align: left; vertical-align: middle; border-bottom: 1px solid #333; }
+                  .rel-tabela tr { break-inside: avoid; }
+                  .rel-col-disciplina { width: 17%; }
+                  .rel-col-nota { width: 8%; }
+                  .rel-col-dominios { width: 22%; }
+                  .rel-tabela .rel-col-nota, .rel-tabela .rel-nota { text-align: center; }
+                  .rel-disciplina { font-weight: 700; }
+                  .rel-nota { font-weight: 700; color: #444; }
+                  .rel-comentario { color: #222; overflow-wrap: break-word; }
+                  .rel-dominio { display: flex; justify-content: space-between; gap: .8em; padding: .15em 0; }
                   .rel-dominio span:first-child { font-weight: 700; }
-                  .rel-dominio-fim { border-bottom: 1px solid #333; }
-                  .rel-resumo { margin: 16px 2px 0; font-size: 13px; }
-                  .rel-media-linha { display: flex; gap: 24px; font-weight: 700; }
-                  .rel-media-linha strong { font-weight: 400; min-width: 40px; }
-                  .rel-assinaturas { display: flex; justify-content: space-between; gap: 40px; margin-top: 56px; }
-                  .rel-assinatura { flex: 1; text-align: center; font-size: 12px; color: #333; }
-                  .rel-linha { border-top: 1px solid #333; margin-bottom: 6px; }
-                  .rel-footer { margin-top: 24px; font-size: 10px; color: #777; text-align: center; }
+                  .rel-fecho { break-inside: avoid; }
+                  .rel-media-linha { display: flex; gap: 2em; font-size: 1.15em; font-weight: 700; margin: 1em .6em 0; }
+                  .rel-media-linha strong { font-weight: 400; }
+                  .rel-assinaturas { display: flex; gap: 3.5em; margin-top: 3.5em; }
+                  .rel-assinatura { flex: 1; display: flex; justify-content: space-between; border-top: 1px solid #333; padding-top: .5em; color: #333; }
+                  .rel-footer { margin-top: 1.5em; font-size: .87em; color: #777; text-align: center; }
+                  @page { size: A4 portrait; margin: 14mm; }
                   @media print {
-                    @page { size: A4; margin: 14mm; }
-                    .rel-pagina { padding: 0; }
+                    body { padding: 0; }
+                    .rel-pagina { width: auto; margin: 0; }
+                    .rel-pagina + .rel-pagina { break-before: page; }
                   }
                 </style>
               <\/head>
@@ -949,7 +954,23 @@
             janela.document.write(html);
             janela.document.close();
             janela.focus();
-            janela.onload = () => janela.print();
+            janela.onload = () => {
+              ajustarPaginas(janela.document);
+              janela.print();
+            };
+          }
+
+          // Reduz a letra, só dos alunos que precisem, até o relatório caber numa
+          // folha A4. Abaixo de 9px deixa de ser legível: aí passa à 2.ª página.
+          function ajustarPaginas(doc) {
+            const alturaUtil = ((297 - 2 * 14 - 4) * 96) / 25.4; // margens + folga
+            doc.querySelectorAll(".rel-pagina").forEach((pagina) => {
+              for (let px = 11.5; px >= 9; px -= 0.25) {
+                pagina.style.fontSize = `${px}px`;
+                if (pagina.getBoundingClientRect().height <= alturaUtil) return;
+              }
+              pagina.style.fontSize = "";
+            });
           }
 
           document.getElementById("exportarRelatorioBtn").addEventListener("click", gerarRelatorioTurma);
