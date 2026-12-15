@@ -94,3 +94,14 @@
 @media (max-width: 640px) {
   .ed-pauta th:first-child, .ed-pauta td:first-child { min-width: 110px !important; max-width: 120px !important; }
 }
+
+/* --- Comentários do DT (turma.html) ------------------------------------ */
+.cdt-ajuda { margin: 0 0 14px; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.cdt-momentos { margin-bottom: 16px; }
+.cdt-momentos .imp-seg { flex-wrap: wrap; }
+.cdt-lista { display: flex; flex-direction: column; gap: 14px; }
+.cdt-linha label { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.cdt-linha label small { color: var(--text-muted); font-size: 12px; }
+.cdt-linha textarea { width: 100%; resize: vertical; min-height: 64px; font: inherit; font-size: 14px; line-height: 1.45; }
+.cdt-estado { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.cdt-estado--erro { color: var(--error); font-weight: 600; }
