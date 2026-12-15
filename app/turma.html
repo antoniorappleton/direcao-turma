@@ -6,7 +6,7 @@
     <title>Turma — Direção de Turma</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css?v=1.1.22" />
-    <link rel="stylesheet" href="css/notas.css?v=1.3.0" />
+    <link rel="stylesheet" href="css/notas.css?v=1.4.0" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="js/core/config.js"></script>
@@ -21,6 +21,7 @@
     <script src="js/services/professor-turmas.service.js"></script>
     <script src="js/services/documentos.service.js"></script>
     <script src="js/services/avaliacoes.service.js"></script>
+    <script src="js/services/comentarios-dt.service.js"></script>
     <script src="js/components/editar-notas.js"></script>
     <script src="js/components/importar-notas.js"></script>
     <script src="js/components/conselho-turma.js"></script>
@@ -62,6 +63,7 @@
 
         <nav class="dt-section-nav" aria-label="Secções da turma">
           <a href="#alunos">Alunos</a>
+          <a href="#comentarios-dt">Comentários do DT</a>
           <a href="#documentos">Documentos</a>
           <a href="#avaliacoes" id="navAvaliacoes">Avaliações</a>
           <a href="#conselho" id="navConselho">Conselho de Turma</a>
@@ -86,6 +88,25 @@
           <div id="alunosList" class="dt-student-list">
             <div class="dt-empty-state">A carregar alunos...</div>
           </div>
+        </section>
+
+        <section class="dt-section" id="comentarios-dt">
+          <div class="dt-section-heading">
+            <div>
+              <div class="dt-eyebrow">Diretor de Turma</div>
+              <h2>Comentários do DT</h2>
+            </div>
+            <span id="cdtCount" class="dt-count-label"></span>
+          </div>
+          <p class="cdt-ajuda">
+            Um comentário por aluno e por momento, independente das disciplinas. Aparece no relatório em PDF
+            desse momento ("Relatórios por aluno", em Avaliações), antes das assinaturas. Grava sozinho ao sair da caixa.
+          </p>
+          <div class="cdt-momentos">
+            <span class="imp-rotulo">Momento</span>
+            <div id="cdtMomentos" class="imp-seg" role="group" aria-label="Momento do comentário"></div>
+          </div>
+          <div id="cdtLista" class="cdt-lista"><div class="dt-empty-state">A carregar comentários...</div></div>
         </section>
 
         <section class="dt-section dt-class-documents" id="documentos">
@@ -401,7 +422,7 @@
     </div>
 
     <footer style="padding: 14px 0; text-align: center; color: var(--text-muted); font-size: 12px">
-      made by antonio.appleton | Departamento de Programação · v1.3.1
+      made by antonio.appleton | Departamento de Programação · v1.4.0
     </footer>
 
     <script>
@@ -615,6 +636,96 @@
 
           const PERIODO_LABELS = { 1: "1.º Período", 2: "2.º Período", 3: "3.º Período" };
 
+          // --- Comentários do DT ------------------------------------------
+          // Um por aluno e por momento (ver db/add_comentarios_dt.sql), fora
+          // das disciplinas. Só o DT (ou admin) vê e escreve esta secção; o
+          // relatório em PDF lê-os de novo ao gerar, para qualquer professor.
+          const MOMENTOS_DT = [[1, "intercalar"], [1, "final"], [2, "intercalar"], [2, "final"], [3, "final"]].map(([p, t]) => AnaliseNotas.momento(p, t));
+          const comentariosDTSecaoEl = document.getElementById("comentarios-dt");
+          let comentariosDT = [];
+
+          // Momento sugerido pela data de hoje; o DT pode sempre escolher outro.
+          let momentoDT = (() => {
+            const mes = new Date().getMonth();
+            const id = mes === 8 || mes === 9 ? "1-intercalar" : mes >= 10 ? "1-final" : mes <= 1 ? "2-intercalar" : mes <= 3 ? "2-final" : "3-final";
+            return MOMENTOS_DT.find((m) => m.id === id);
+          })();
+
+          const textoComentarioDT = (alunoId, m) =>
+            comentariosDT.find((c) => c.aluno_id === alunoId && c.periodo === m.periodo && c.tipo === m.tipo)?.texto || "";
+
+          function renderComentariosDT() {
+            document.getElementById("cdtMomentos").innerHTML = MOMENTOS_DT.map(
+              (m) => `<button type="button" data-momento="${m.id}" aria-pressed="${m.id === momentoDT.id}">${m.nome}</button>`,
+            ).join("");
+            const comTexto = alunos.filter((a) => textoComentarioDT(a.id, momentoDT)).length;
+            document.getElementById("cdtCount").textContent = `${comTexto} de ${alunos.length} com comentário`;
+            document.getElementById("cdtLista").innerHTML = alunos.length
+              ? alunos
+                  .map(
+                    (a) => `
+                <div class="cdt-linha">
+                  <label for="cdt_${a.id}">
+                    <strong>${escapeHtml(a.nome)}</strong>
+                    <small>${a.numero_interno ? `N.º ${escapeHtml(String(a.numero_interno))}` : ""}</small>
+                    <span class="cdt-estado" aria-live="polite"></span>
+                  </label>
+                  <textarea id="cdt_${a.id}" class="form-control" rows="3" data-aluno-id="${a.id}" data-periodo="${momentoDT.periodo}" data-tipo="${momentoDT.tipo}" placeholder="Comentário do DT para ${escapeHtml(momentoDT.nome)}">${escapeHtml(textoComentarioDT(a.id, momentoDT))}</textarea>
+                </div>`,
+                  )
+                  .join("")
+              : '<div class="dt-empty-state">Sem alunos nesta turma.</div>';
+          }
+
+          if (veTudo) {
+            ComentariosDTService.getByTurma(turmaId)
+              .then((lista) => {
+                comentariosDT = lista;
+                renderComentariosDT();
+              })
+              .catch((err) => {
+                console.error(err);
+                document.getElementById("cdtLista").innerHTML =
+                  '<div class="dt-empty-state">Não foi possível carregar os comentários. Se é a primeira vez, falta correr db/add_comentarios_dt.sql no Supabase.</div>';
+              });
+
+            document.getElementById("cdtMomentos").addEventListener("click", (event) => {
+              const id = event.target.closest("[data-momento]")?.dataset.momento;
+              if (!id || id === momentoDT.id) return;
+              momentoDT = MOMENTOS_DT.find((m) => m.id === id);
+              renderComentariosDT();
+            });
+
+            const cdtListaEl = document.getElementById("cdtLista");
+            const estadoDe = (textarea) => textarea.closest(".cdt-linha").querySelector(".cdt-estado");
+            cdtListaEl.addEventListener("input", (event) => {
+              if (event.target.matches("textarea")) estadoDe(event.target).textContent = "Por guardar";
+            });
+            cdtListaEl.addEventListener("change", async (event) => {
+              const ta = event.target;
+              if (!ta.matches("textarea")) return;
+              const estadoEl = estadoDe(ta);
+              const chave = { aluno_id: ta.dataset.alunoId, periodo: Number(ta.dataset.periodo), tipo: ta.dataset.tipo };
+              estadoEl.className = "cdt-estado";
+              estadoEl.textContent = "A guardar...";
+              try {
+                const guardado = await ComentariosDTService.guardar({ ...chave, turma_id: turmaId, texto: ta.value, autor_id: professor?.id });
+                comentariosDT = comentariosDT.filter((c) => !(c.aluno_id === chave.aluno_id && c.periodo === chave.periodo && c.tipo === chave.tipo));
+                if (guardado) comentariosDT.push(guardado);
+                estadoEl.textContent = guardado ? "Guardado" : "Apagado";
+                const comTexto = alunos.filter((a) => textoComentarioDT(a.id, momentoDT)).length;
+                document.getElementById("cdtCount").textContent = `${comTexto} de ${alunos.length} com comentário`;
+              } catch (err) {
+                console.error(err);
+                estadoEl.className = "cdt-estado cdt-estado--erro";
+                estadoEl.textContent = "Erro ao guardar";
+              }
+            });
+          } else {
+            document.querySelector('.dt-section-nav a[href="#comentarios-dt"]')?.remove();
+            comentariosDTSecaoEl?.remove();
+          }
+
           let avaliacoes = [];
           let avaliacoesCarregadas = false;
 
@@ -816,8 +927,10 @@
           // tamanhos estão em "em" para ajustarPaginas() poder reduzir a letra
           // de um aluno até caber numa página. Não existe (ainda) "Média
           // Oficial" no modelo de dados (só a nossa própria média), por isso
-          // o relatório mostra apenas "Média Interna".
-          function gerarRelatorioTurma() {
+          // o relatório mostra apenas "Média Interna". O comentário do DT
+          // desse momento (secção "Comentários do DT") vai num bloco próprio,
+          // depois da média e antes das assinaturas, só se existir.
+          async function gerarRelatorioTurma() {
             const formais = seletorMomentos.selecionados().filter((m) => m.formal);
             if (formais.length !== 1) {
               alert("Os relatórios são de um só momento. Deixa ligado apenas um (ex: 1.º P · Final) e tenta de novo.");
@@ -850,6 +963,22 @@
 
             const dominio = (v) => (typeof v === "number" ? formatNota(v) : "");
 
+            // A janela abre já, ainda dentro do clique: depois de esperar pela
+            // base de dados o browser trataria-a como pop-up e bloqueava-a.
+            const janela = window.open("", "_blank");
+            if (!janela) {
+              alert("O browser bloqueou a janela do relatório. Permite pop-ups para este site e tenta novamente.");
+              return;
+            }
+
+            let comentariosMomento = [];
+            try {
+              comentariosMomento = (await ComentariosDTService.getByTurma(turmaId)).filter((c) => c.periodo === periodo && c.tipo === tipo);
+            } catch (err) {
+              console.warn("Relatório sem comentários do DT: não foi possível lê-los.", err);
+            }
+            const comentarioDoDT = (alunoId) => comentariosMomento.find((c) => c.aluno_id === alunoId)?.texto?.trim() || "";
+
             const paginas = alunosComDados
               .map((aluno) => {
                 const registos = porAluno
@@ -857,6 +986,7 @@
                   .slice()
                   .sort((a, b) => a.disciplina.localeCompare(b.disciplina, "pt"));
                 const mediaAluno = media(registos.filter(isEscala20).map((r) => r.nota));
+                const textoDT = comentarioDoDT(aluno.id);
                 const linhas = registos
                   .map(
                     (r) => `
@@ -891,6 +1021,7 @@
                   </table>
                   <div class="rel-fecho">
                   <div class="rel-media-linha"><span>Média Interna</span><strong>${mediaAluno === null ? "—" : formatNota(mediaAluno)}</strong></div>
+                  ${textoDT ? `<div class="rel-dt"><div class="rel-dt-titulo">Comentário do Diretor de Turma</div><p class="rel-dt-texto">${escapeHtml(textoDT)}</p></div>` : ""}
                   <div class="rel-assinaturas">
                     <div class="rel-assinatura"><span>O Diretor de Turma</span><span>Data: ___ / ___ / ______</span></div>
                     <div class="rel-assinatura"><span>O Encarregado de Educação</span><span>Data: ___ / ___ / ______</span></div>
@@ -932,6 +1063,9 @@
                   .rel-fecho { break-inside: avoid; }
                   .rel-media-linha { display: flex; gap: 2em; font-size: 1.15em; font-weight: 700; margin: 1em .6em 0; }
                   .rel-media-linha strong { font-weight: 400; }
+                  .rel-dt { margin: 1.1em 0 0; padding: .6em .8em; border: 1px solid #333; break-inside: avoid; }
+                  .rel-dt-titulo { font-weight: 700; margin-bottom: .35em; }
+                  .rel-dt-texto { margin: 0; color: #222; white-space: pre-line; overflow-wrap: break-word; text-align: justify; }
                   .rel-assinaturas { display: flex; gap: 3.5em; margin-top: 3.5em; }
                   .rel-assinatura { flex: 1; display: flex; justify-content: space-between; border-top: 1px solid #333; padding-top: .5em; color: #333; }
                   .rel-footer { margin-top: 1.5em; font-size: .87em; color: #777; text-align: center; }
@@ -946,11 +1080,6 @@
               <body>${paginas}<\/body>
               <\/html>`;
 
-            const janela = window.open("", "_blank");
-            if (!janela) {
-              alert("O browser bloqueou a janela do relatório. Permite pop-ups para este site e tenta novamente.");
-              return;
-            }
             janela.document.write(html);
             janela.document.close();
             janela.focus();
@@ -973,7 +1102,12 @@
             });
           }
 
-          document.getElementById("exportarRelatorioBtn").addEventListener("click", gerarRelatorioTurma);
+          document.getElementById("exportarRelatorioBtn").addEventListener("click", () =>
+            gerarRelatorioTurma().catch((err) => {
+              console.error(err);
+              alert("Não foi possível gerar os relatórios. Tenta de novo.");
+            }),
+          );
 
           // Importação e Conselho de Turma abrangem as turmas do mesmo ano a que o
           // professor tem acesso: o ficheiro de notas costuma trazê-las juntas.

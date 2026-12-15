@@ -94,3 +94,8 @@ ser repostas uma vez para o novo padrão — ver `scripts/reset_teacher_password
   (ignora `turma_diretores` em falta), mas o botão "Mudar de turma" falha até
   `add_mudar_turma_aluno.sql` ter corrido, e o checkbox "Sou DT desta turma" falha até
   `add_confirmar_sou_dt.sql` ter corrido.
+- **Correr `db/add_comentarios_dt.sql`** no SQL Editor do Supabase (v1.4.0) — cria `comentarios_dt`,
+  o comentário do DT por aluno e por momento (1.º/2.º P Intercalar e Final, 3.º P Final), fora das
+  disciplinas. Escreve-se na secção "Comentários do DT" de `turma.html` (só DT/admin) e sai no
+  "Relatório de Avaliação" em PDF desse momento, antes das assinaturas. Até correr, a secção mostra
+  um aviso e os relatórios saem como antes, sem o bloco do DT.
