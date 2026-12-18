@@ -496,7 +496,17 @@
   </table>
 
   <h3>8.2 Importar classificações a partir do Excel</h3>
-  <p>A importação lê o ficheiro, apresenta uma <strong>pré-visualização da pauta</strong> e só grava os dados depois de carregar em Guardar. Até lá, nada é escrito na base de dados.</p>
+  <p>A importação lê os dados, apresenta uma <strong>pré-visualização da pauta</strong> e só grava depois de carregar em Guardar. Até lá, nada é escrito na base de dados. A janela tem três separadores:</p>
+  <table>
+    <tr><th style="width: 24%">Separador</th><th>Para que serve</th></tr>
+    <tr><td><strong>Ficheiro Excel</strong></td><td>Arrastar ou escolher o ficheiro com as classificações.</td></tr>
+    <tr><td><strong>Colar do Excel</strong></td><td>Colar numa caixa as células copiadas do Excel (Ctrl+C / Ctrl+V) e carregar em <span class="ui prim">Pré-visualizar</span>.</td></tr>
+    <tr><td><strong>Modelo e exemplo</strong></td><td>Descarregar um <strong>modelo Excel</strong> já com os alunos (uma folha por turma) e as colunas de cada disciplina, e ver um exemplo preenchido.</td></tr>
+  </table>
+  <div class="caixa dica">
+    <b>Recomendado: comece pelo modelo</b>
+    <p>No separador <em>Modelo e exemplo</em>, escolha as turmas, as disciplinas e as colunas (domínios e comentário) e carregue em <span class="ui prim">Descarregar modelo Excel</span>. Preencha o ficheiro, guarde-o e largue-o no separador <em>Ficheiro Excel</em>: os alunos são reconhecidos sem erros. O botão <span class="ui">Ver a pré-visualização deste exemplo</span> mostra o resultado com dados fictícios, que não podem ser guardados.</p>
+  </div>
 
   <h4>Formato do ficheiro</h4>
   <ul>
@@ -504,6 +514,7 @@
     <li>Uma <strong>linha de títulos</strong> com uma coluna para o nome do aluno (a coluna <em>Turma</em> é opcional).</li>
     <li>Para cada disciplina, a coluna <strong>Nota Final</strong> e, se existirem, <strong>Saber Ser</strong>, <strong>Saber Fazer</strong>, <strong>Saber Saber</strong> e <strong>Comentário</strong>.</li>
     <li>Classificações na escala de <strong>0 a 20</strong>; é aceite tanto a vírgula como o ponto decimal.</li>
+    <li>Uma coluna <strong>N.º</strong> (número do aluno) ajuda a reconhecer cada aluno; colunas como “Média”, “Faltas” ou “Observações” gerais são ignoradas.</li>
   </ul>
   <p style="break-after: avoid">A aplicação reconhece automaticamente os formatos habituais:</p>
   <table>
@@ -517,10 +528,11 @@
   <h4>Procedimento</h4>
   <ol class="passos">
     <li><strong>Abra <span class="ui">Importar notas</span></strong>Na janela Avaliações de uma turma, ou nas Turmas que leciono (para várias turmas em simultâneo).</li>
-    <li><strong>Carregue o ficheiro</strong>Arraste o ficheiro Excel para a área <em>“Larga aqui o Excel das notas”</em>, ou clique nessa área para o selecionar. Em alternativa, <strong>copie as células no Excel e prima Ctrl+V</strong> na janela.</li>
+    <li><strong>Indique os dados</strong>No separador <em>Ficheiro Excel</em>, arraste o ficheiro para a área <em>“Largue aqui o Excel das notas”</em> ou clique nela para o selecionar. Em alternativa, use o separador <em>Colar do Excel</em>.</li>
     <li><strong>Confirme o momento</strong>Escolha o <strong>Período</strong> (1.º, 2.º, 3.º), <strong>Que notas são?</strong> (Intercalar ou Final) e a <strong>Data</strong>. A aplicação procura deduzi-los a partir do nome do ficheiro — confirme sempre.</li>
     <li><strong>Se solicitado, confirme as disciplinas</strong>Quando o ficheiro não indica o nome das disciplinas, preencha cada bloco e assinale <em>“As disciplinas estão pela ordem certa”</em>.</li>
-    <li><strong>Reveja a pauta</strong>Leia os avisos (alunos não encontrados, classificações a substituir). Clique numa classificação para a consultar ou corrigir. Retire o visto de um aluno ou de uma disciplina para os excluir da importação.</li>
+    <li><strong>Associe os alunos não reconhecidos</strong>Se um nome do ficheiro não corresponder ao registado, escolha na lista a que aluno pertence a linha (ou <em>Ignorar esta linha</em>).</li>
+    <li><strong>Reveja a pauta</strong>Leia os avisos (classificações a substituir, valores inválidos). Clique numa classificação para a consultar ou corrigir. Retire o visto de um aluno ou de uma disciplina para os excluir da importação.</li>
     <li><strong>Carregue em <span class="ui prim">Guardar em 1.º P · Final</span></strong>(o texto varia consoante o momento). No final é apresentada a mensagem “Notas guardadas”, com o número de classificações novas e alteradas.</li>
   </ol>
 
@@ -540,12 +552,12 @@
     <b>Antes de guardar, confirme</b>
     <ul>
       <li>Se o <strong>período e o tipo</strong> (Intercalar/Final) estão corretos. Um aviso de que o ficheiro “substitui muitas notas já guardadas” indica, quase sempre, um momento incorreto.</li>
-      <li>Os <strong>alunos não encontrados</strong> (nome diferente do registado) não são importados — corrija o nome no Excel ou lance a classificação manualmente.</li>
+      <li>Os <strong>alunos não reconhecidos</strong> só são importados depois de os associar na lista apresentada.</li>
     </ul>
   </div>
   <div class="caixa dica">
     <b>Importação repetível</b>
-    <p>Importar novamente o mesmo ficheiro não duplica classificações: as que já existem surgem como “Já guardada” e são ignoradas. Se a ligação falhar durante a gravação, volte a carregar o mesmo ficheiro.</p>
+    <p>Importar novamente o mesmo ficheiro não duplica classificações: as que já existem surgem como “Já guardada” e são ignoradas. Se a ligação falhar durante a gravação, volte a carregar os mesmos dados.</p>
   </div>
 
   <h3>8.3 Editar notas (pauta)</h3>
@@ -672,8 +684,8 @@
     <h4>A importação indica “Não encontrei notas aqui”</h4>
     <p>A folha deve ter uma linha de títulos com os alunos e, por disciplina, uma coluna “Nota Final” (secção 8.2). Confirme também a ligação à internet.</p>
 
-    <h4>Alguns alunos surgem como “não encontrados” na importação</h4>
-    <p>O nome no Excel não corresponde ao registado na plataforma. Corrija o nome no ficheiro e repita a importação, ou lance essas classificações em <em>Editar notas</em>.</p>
+    <h4>Alguns alunos surgem como “não reconhecidos” na importação</h4>
+    <p>O nome no Excel não corresponde ao registado na plataforma. Escolha o aluno correto na lista apresentada para cada linha. Para evitar o problema, use o modelo Excel do separador <em>Modelo e exemplo</em>, que já traz os nomes e números corretos.</p>
 
     <h4>“Relatórios por aluno” não abre</h4>
     <p>Mantenha ativo <strong>apenas um</strong> momento nos filtros e permita pop-ups para este site.</p>
