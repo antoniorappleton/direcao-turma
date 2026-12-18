@@ -57,6 +57,35 @@
 .imp-rodape button:disabled { opacity: 0.5; cursor: not-allowed; }
 .imp-sucesso { padding: 60px 20px; text-align: center; }
 .imp-sucesso strong { font-size: 20px; color: var(--success); }
+/* Importar notas: passos, separadores de entrada, colar, modelo e associação de alunos */
+.imp-passos { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 14px; padding: 0; list-style: none; counter-reset: passo; font-size: 12px; color: var(--text-muted); }
+.imp-passos li { display: inline-flex; align-items: center; gap: 6px; counter-increment: passo; }
+.imp-passos li::before { content: counter(passo); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary-light); color: var(--primary); font-weight: 700; }
+.imp-passos strong { color: var(--text-main); }
+.imp-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--surface-border); margin-bottom: 16px; overflow-x: auto; }
+.imp-abas button { padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.imp-abas button:hover { color: var(--text-main); }
+.imp-abas button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+.imp-colar { width: 100%; min-height: 180px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre; tab-size: 14; resize: vertical; }
+.imp-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.imp-dicas { margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--background); font-size: 13px; line-height: 1.55; }
+.imp-dicas summary { cursor: pointer; font-weight: 600; }
+.imp-dicas ul { margin: 8px 0 0; padding-left: 18px; }
+.imp-dicas code { font-size: 12px; }
+.imp-modelo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+.imp-modelo h3 { margin: 0 0 4px; font-size: 15px; }
+.imp-modelo .imp-rotulo { margin-top: 12px; }
+.imp-modelo > div > .btn { margin-top: 14px; }
+.imp-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.imp-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.imp-outra { max-width: 260px; }
+.imp-link { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.imp-exemplo { border-collapse: collapse; font-size: 12px; margin: 8px 0 12px; }
+.imp-exemplo th, .imp-exemplo td { padding: 6px 8px; border: 1px solid var(--surface-border); white-space: nowrap; text-align: left; }
+.imp-exemplo th { background: var(--primary-light); color: var(--text-main); }
+.imp-associar { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 14px; margin-top: 10px; color: var(--text-main); }
+.imp-associar span { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: var(--error); }
+@media (max-width: 760px) { .imp-modelo { grid-template-columns: 1fr; } }
 
 /* --- Conselho de Turma -------------------------------------------------- */
 .ct-controlos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; padding: 14px 24px; border-bottom: 1px solid var(--surface-border); }

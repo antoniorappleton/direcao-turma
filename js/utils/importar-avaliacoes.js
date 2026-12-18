@@ -22,6 +22,8 @@ const ImportarAvaliacoes = {
     observacoes: "observacao",
   },
   NUMERICOS: ["nota", "saber_ser", "saber_fazer", "saber_saber"],
+  // Colunas de uma pauta simples (formato D) que não são disciplinas.
+  NAO_DISCIPLINAS: /^(media|media final|total|soma|faltas?|falta|ano|turma|email|e mail|processo|n processo|data|obs|observacoes?|comentarios?|nivel|negativas|positivas|situacao|resultado|ranking|posicao)$/,
 
   // Texto copiado do Excel (TSV). Respeita aspas: um comentário com
   // parágrafos vem entre aspas e não pode partir a linha ao meio.
@@ -70,7 +72,7 @@ const ImportarAvaliacoes = {
 
   // Uma folha -> { nome, colunas, alunos } ou { nome, motivo } se não servir.
   interpretarFolha(nome, linhas) {
-    const limite = Math.min(linhas.length, 8);
+    const limite = Math.min(linhas.length, 15);
     let iCab = -1;
     let simples = false;
     for (let i = 0; i < limite && iCab < 0; i++) {
@@ -83,17 +85,23 @@ const ImportarAvaliacoes = {
 
     const cab = linhas[iCab];
     const acima = linhas[iCab - 1] || [];
-    let colAluno = cab.findIndex((c) => /aluno|nome/.test(AnaliseNotas.normalizar(c)));
-    if (colAluno < 0) colAluno = 0;
-    const colTurma = cab.findIndex((c) => AnaliseNotas.normalizar(c) === "turma");
-    const colNumero = cab.findIndex((c) => /^(n|no|num|numero|n o)$/.test(AnaliseNotas.normalizar(c)));
+    const norm = cab.map((c) => AnaliseNotas.normalizar(c));
+    // "N.º", "Nº aluno", "Número interno"… — não é a coluna do nome.
+    const colNumero = norm.findIndex((c) => /^(n|no|num|numero|n o)( de)?( aluno| interno| processo| matricula)?$/.test(c));
+    const colTurma = norm.findIndex((c) => c === "turma");
+    let colAluno = norm.findIndex((c, j) => j !== colNumero && /\bnome\b/.test(c));
+    if (colAluno < 0) colAluno = norm.findIndex((c, j) => j !== colNumero && /\baluno/.test(c));
+    if (colAluno < 0) colAluno = colNumero === 0 ? 1 : 0;
 
     const colunas = [];
     for (let j = 0; j < cab.length; j++) {
       if ([colAluno, colTurma, colNumero].includes(j)) continue;
       if (simples) {
         const t = this.texto(cab[j]);
-        if (t) colunas.push({ disciplina: t, campos: { nota: j }, inicio: j });
+        if (!t || this.NAO_DISCIPLINAS.test(norm[j])) continue;
+        // Só conta se tiver pelo menos uma nota (evita colunas de texto).
+        const temNotas = linhas.slice(iCab + 1).some((l) => Number.isFinite(this.numero(l[j])));
+        if (temNotas) colunas.push({ disciplina: t, campos: { nota: j }, inicio: j });
         continue;
       }
       const h = this.lerCabecalho(cab[j]);
@@ -160,7 +168,9 @@ const ImportarAvaliacoes = {
 
   // Folhas lidas -> notas prontas a rever, com o que muda face à base de dados.
   // `disciplinas`: Map chave da coluna -> nome escolhido ("" = ignorar).
-  construir({ folhas, disciplinas, alunos, turmas = [], periodo, tipo, data, criadoPor, existentes }) {
+  // `associacoes`: Map texto do ficheiro -> id do aluno, escolhido à mão
+  // para quem não foi reconhecido ("" = ignorar essa linha).
+  construir({ folhas, disciplinas, alunos, turmas = [], periodo, tipo, data, criadoPor, existentes, associacoes = new Map() }) {
     const registos = new Map();
     const naoEncontrados = [];
     const avisos = [];
@@ -168,9 +178,10 @@ const ImportarAvaliacoes = {
 
     folhas.forEach((folha) => {
       folha.alunos.forEach((ref) => {
-        const aluno = this.encontrarAluno(alunos, ref);
+        const escolhido = associacoes.get(ref.texto);
+        const aluno = escolhido === undefined ? this.encontrarAluno(alunos, ref) : alunos.find((a) => a.id === escolhido) || null;
         if (!aluno) {
-          naoEncontrados.push(ref.texto);
+          if (escolhido !== "" && !naoEncontrados.includes(ref.texto)) naoEncontrados.push(ref.texto);
           return;
         }
         const turmaFicheiro = ref.turma || folha.nome;
