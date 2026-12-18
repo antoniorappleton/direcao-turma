@@ -1,4 +1,4 @@
-const CACHE_NAME = "direcao-turma-v55";
+const CACHE_NAME = "direcao-turma-v56";
 const PRECACHE = [
   "./",
   "index.html",
