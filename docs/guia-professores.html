@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<title>Guia do Professor — Direção de Turma</title>
+<!--
+  Fonte do PDF app/assets/guia-professores-direcao-turma.pdf (botão
+  "Guia do professor" em login.html). Depois de editar, gerar de novo:
+    scripts/gerar_guia_pdf.ps1
+-->
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 17mm 20mm;
+    @bottom-left { content: "Guia do Professor · Direção de Turma"; font: 8pt "Segoe UI", Arial, sans-serif; color: #8a90a8; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #8a90a8; }
+  }
+  @page capa { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+
+  :root {
+    --azul: #222b68; --azul-claro: #e8ebf6; --laranja: #faa61a; --laranja-esc: #d98a05; --laranja-claro: #fdf0d8;
+    --texto: #1b2140; --suave: #606a86; --linha: #dde1ee; --verde: #1e8e5a; --verde-claro: #ddf2e6;
+    --verm: #c0392b; --verm-claro: #fbe3df;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 10pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--texto); }
+
+  /* Capa */
+  .capa { page: capa; height: 297mm; display: flex; flex-direction: column; background: var(--azul); color: #fff; break-after: page; position: relative; overflow: hidden; }
+  .capa-faixa { height: 10mm; background: var(--laranja); }
+  .capa-corpo { flex: 1; padding: 34mm 22mm 0; }
+  .capa-logo { width: 34mm; height: 34mm; background: #fff; border-radius: 6mm; padding: 4mm; display: flex; align-items: center; justify-content: center; }
+  .capa-logo img { max-width: 100%; max-height: 100%; }
+  .capa-tag { margin-top: 26mm; font-size: 10pt; letter-spacing: .18em; text-transform: uppercase; color: var(--laranja); font-weight: 600; }
+  .capa h1 { font-size: 36pt; line-height: 1.08; margin: 4mm 0 6mm; font-weight: 700; }
+  .capa p.sub { font-size: 13pt; color: #cfd4ee; max-width: 140mm; margin: 0; }
+  .capa-lista { margin-top: 18mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm 10mm; max-width: 150mm; }
+  .capa-lista div { border-left: 3px solid var(--laranja); padding: 1mm 0 1mm 4mm; font-size: 10.5pt; color: #e6e9f7; }
+  .capa-rodape { padding: 0 22mm 18mm; display: flex; justify-content: space-between; font-size: 9pt; color: #aeb5da; }
+  .capa-circulo { position: absolute; right: -40mm; bottom: 30mm; width: 120mm; height: 120mm; border-radius: 50%; border: 18mm solid rgba(250, 166, 26, .12); }
+
+  /* Texto */
+  h2 { font-size: 17pt; color: var(--azul); margin: 0 0 3mm; padding-top: 1mm; break-after: avoid; }
+  h2 .num { display: inline-block; min-width: 10mm; color: var(--laranja-esc); }
+  .capitulo { break-before: page; }
+  .capitulo > .intro { font-size: 10.5pt; color: var(--suave); margin: 0 0 5mm; padding-bottom: 4mm; border-bottom: 2px solid var(--azul-claro); }
+  h3 { font-size: 12pt; color: var(--azul); margin: 6mm 0 2mm; break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1.2mm; }
+  strong { color: var(--azul); }
+  .ui { display: inline-block; padding: 0 2mm; border: 1px solid #c7cce0; border-radius: 1.5mm; background: #f6f7fb; font-weight: 600; font-size: 9pt; color: var(--azul); white-space: nowrap; }
+  .ui.prim { background: var(--azul); border-color: var(--azul); color: #fff; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f2f8; padding: 0 1mm; border-radius: 1mm; }
+
+  /* Passos */
+  .passos { counter-reset: passo; list-style: none; padding: 0; margin: 0 0 4mm; }
+  .passos > li { counter-increment: passo; position: relative; padding: 0 0 3mm 11mm; margin: 0; break-inside: avoid; }
+  .passos > li::before { content: counter(passo); position: absolute; left: 0; top: 0; width: 7mm; height: 7mm; border-radius: 50%; background: var(--azul); color: #fff; font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+  .passos > li::after { content: ""; position: absolute; left: 3.4mm; top: 7.5mm; bottom: 0.5mm; width: .3mm; background: var(--linha); }
+  .passos > li:last-child::after { display: none; }
+  .passos > li > strong:first-child { display: block; color: var(--texto); }
+
+  /* Caixas */
+  .caixa { border-radius: 2.5mm; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; border-left: 1.2mm solid; }
+  .caixa > b { display: block; margin-bottom: 1mm; font-size: 9pt; text-transform: uppercase; letter-spacing: .06em; }
+  .caixa p:last-child, .caixa ul:last-child { margin-bottom: 0; }
+  .dica { background: var(--azul-claro); border-color: var(--azul); }
+  .dica > b { color: var(--azul); }
+  .atencao { background: var(--laranja-claro); border-color: var(--laranja); }
+  .atencao > b { color: var(--laranja-esc); }
+  .importante { background: var(--verm-claro); border-color: var(--verm); }
+  .importante > b { color: var(--verm); }
+  .ok { background: var(--verde-claro); border-color: var(--verde); }
+  .ok > b { color: var(--verde); }
+
+  /* Tabelas */
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; break-inside: avoid; }
+  th { background: var(--azul); color: #fff; text-align: left; padding: 1.8mm 2.5mm; font-weight: 600; }
+  td { padding: 1.8mm 2.5mm; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  tr:nth-child(even) td { background: #f8f9fc; }
+  td.c, th.c { text-align: center; }
+  .sim { color: var(--verde); font-weight: 700; }
+  .nao { color: #b0b5c8; }
+
+  /* Ecrãs ilustrativos */
+  .ecra { border: 1px solid #c9cee2; border-radius: 2.5mm; overflow: hidden; margin: 3mm 0 4mm; break-inside: avoid; font-size: 8.5pt; background: #fff; }
+  .ecra-barra { background: var(--azul); color: #fff; padding: 2mm 3mm; display: flex; justify-content: space-between; align-items: center; }
+  .ecra-barra b { color: #fff; letter-spacing: .05em; }
+  .ecra-barra span { opacity: .85; margin-left: 3mm; }
+  .ecra-barra .on { border-bottom: 2px solid var(--laranja); opacity: 1; }
+  .ecra-corpo { padding: 3mm 4mm; background: #f6f7fb; }
+  .legenda-ecra { font-size: 8pt; color: var(--suave); text-align: center; margin: -2mm 0 4mm; font-style: italic; }
+  .login-mock { width: 70mm; margin: 0 auto; background: #fff; border-radius: 2mm; padding: 4mm; box-shadow: 0 1mm 3mm rgba(0, 0, 0, .08); }
+  .login-mock .t { text-align: center; font-weight: 700; color: var(--azul); margin-bottom: 3mm; }
+  .login-mock label { display: block; font-size: 7.5pt; color: var(--suave); margin-top: 2mm; }
+  .login-mock .in { border: 1px solid #ccd; border-radius: 1mm; padding: 1.2mm 2mm; color: #889; font-size: 8pt; }
+  .login-mock .bt { margin-top: 3mm; background: var(--azul); color: #fff; text-align: center; border-radius: 1mm; padding: 1.5mm; font-weight: 600; }
+  .login-mock .bt2 { margin-top: 2mm; border: 1px solid var(--azul); color: var(--azul); text-align: center; border-radius: 1mm; padding: 1.2mm; font-size: 7.5pt; }
+  .metricas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-bottom: 2mm; }
+  .metricas div { background: #fff; border-radius: 1.5mm; padding: 1.5mm 2mm; border: 1px solid var(--linha); }
+  .metricas small { display: block; color: var(--suave); font-size: 7pt; }
+  .metricas strong { font-size: 11pt; }
+  .linha-turma { background: #fff; border: 1px solid var(--linha); border-radius: 1.5mm; padding: 1.5mm 2mm; margin-top: 1.5mm; display: flex; gap: 2mm; align-items: center; }
+  .linha-turma .m { background: var(--azul); color: #fff; border-radius: 1mm; padding: 0 1.5mm; font-weight: 700; }
+  .check { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 4mm; }
+  .check div { background: #fff; border: 1px solid var(--linha); border-radius: 1.5mm; padding: 1.2mm 2mm; display: flex; justify-content: space-between; }
+  .box { display: inline-block; width: 3mm; height: 3mm; border: 1px solid #889; border-radius: .6mm; vertical-align: -.4mm; margin-right: 1.2mm; }
+  .box.v { background: var(--azul); border-color: var(--azul); }
+  .tag-dt { background: var(--laranja); color: #fff; font-weight: 700; border-radius: 1mm; padding: 0 1.5mm; font-size: 7pt; }
+  .pauta { width: 100%; font-size: 8pt; margin: 0; }
+  .pauta th { background: #eef0f7; color: var(--azul); padding: 1mm 2mm; }
+  .pauta td { padding: 1mm 2mm; background: #fff !important; }
+  .cel { display: inline-block; min-width: 9mm; text-align: center; border-radius: 1mm; padding: 0 1mm; }
+  .cel.nova { background: var(--verde-claro); }
+  .cel.muda { background: var(--laranja-claro); }
+  .cel.igual { background: #eceef4; color: var(--suave); }
+  .neg { color: var(--verm); font-weight: 700; }
+
+  /* Fluxo */
+  .fluxo { display: flex; align-items: stretch; gap: 0; margin: 3mm 0 5mm; break-inside: avoid; }
+  .fluxo > div { flex: 1; background: var(--azul-claro); border-radius: 2mm; padding: 2.5mm; font-size: 8.5pt; text-align: center; position: relative; }
+  .fluxo > div b { display: block; color: var(--azul); font-size: 9pt; margin-bottom: .5mm; }
+  .fluxo > div.fim { background: var(--verde-claro); }
+  .fluxo > i { width: 6mm; display: flex; align-items: center; justify-content: center; color: var(--laranja-esc); font-style: normal; font-weight: 700; font-size: 12pt; }
+
+  /* Índice */
+  .indice { list-style: none; padding: 0; margin: 4mm 0 0; columns: 1; }
+  .indice li { display: flex; align-items: baseline; padding: 2mm 0; border-bottom: 1px dotted #c9cee2; margin: 0; font-size: 10.5pt; }
+  .indice li span.n { width: 10mm; color: var(--laranja-esc); font-weight: 700; }
+  .indice li small { margin-left: auto; color: var(--suave); font-size: 8.5pt; text-align: right; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .faq h4 { color: var(--azul); }
+  .faq p { padding-left: 4mm; border-left: 2px solid var(--linha); }
+</style>
+</head>
+<body>
+
+<!-- ============================ CAPA ============================ -->
+<section class="capa">
+  <div class="capa-faixa"></div>
+  <div class="capa-corpo">
+    <div class="capa-logo"><img src="../app/assets/logo.png" alt="" /></div>
+    <div class="capa-tag">Comunidade CSJ Ramalhão</div>
+    <h1>Guia do Professor<br />Direção de Turma</h1>
+    <p class="sub">Do primeiro acesso ao Conselho de Turma: como entrar, selecionar as turmas, lançar e importar classificações e acompanhar os alunos.</p>
+    <div class="capa-lista">
+      <div>Primeiro acesso e palavra-passe</div>
+      <div>Turmas que leciono e Painel DT</div>
+      <div>Importar e editar notas</div>
+      <div>Comentários e relatórios em PDF</div>
+      <div>Conselho de Turma</div>
+      <div>Ficha do aluno e encarregados</div>
+    </div>
+  </div>
+  <div class="capa-rodape"><span>Versão da aplicação 1.4.0 · dezembro de 2026</span><span>Departamento de Programação</span></div>
+  <div class="capa-circulo"></div>
+</section>
+
+<!-- ============================ ÍNDICE ============================ -->
+<section>
+  <h2>Índice</h2>
+  <ol class="indice">
+    <li><span class="n">1</span>Apresentação da plataforma<small>Dois painéis, perfis de acesso</small></li>
+    <li><span class="n">2</span>Primeiro acesso, passo a passo<small>Entrada, nova palavra-passe, seleção de turmas</small></li>
+    <li><span class="n">3</span>Navegação na aplicação<small>Menu, instalação no telemóvel, terminar sessão</small></li>
+    <li><span class="n">4</span>Seleção das turmas lecionadas e confirmação de DT<small>Gerir seleção, “Sou DT desta turma”</small></li>
+    <li><span class="n">5</span>Painel DT<small>Indicadores, “Em atenção”, agenda, emails dos EE</small></li>
+    <li><span class="n">6</span>Turmas que leciono<small>Acesso rápido e avaliações de várias turmas</small></li>
+    <li><span class="n">7</span>Página da turma<small>Alunos, comentários, documentos, avaliações</small></li>
+    <li><span class="n">8</span>Classificações: importar, editar e registar<small>Excel, pauta, avaliações individuais e em lote</small></li>
+    <li><span class="n">9</span>Comentários do DT e relatórios por aluno<small>PDF de cada momento de avaliação</small></li>
+    <li><span class="n">10</span>Conselho de Turma<small>Apresentação, PDF e PowerPoint</small></li>
+    <li><span class="n">11</span>Ficha do aluno<small>Encarregados, acompanhamento, reuniões</small></li>
+    <li><span class="n">12</span>Perfil<small>Palavra-passe, horário, tarefas</small></li>
+    <li><span class="n">13</span>Resolução de problemas<small>Situações frequentes e como proceder</small></li>
+    <li><span class="n">14</span>Boas práticas e proteção de dados</li>
+  </ol>
+
+  <div class="caixa dica" style="margin-top: 8mm">
+    <b>Como utilizar este guia</b>
+    <p>No <strong>primeiro acesso</strong>, recomenda-se a leitura dos capítulos 2 a 4, suficientes para começar a trabalhar. Os restantes capítulos podem ser consultados sempre que necessário. Os nomes dos botões são apresentados assim: <span class="ui">Importar notas</span>; os botões principais, assim: <span class="ui prim">Guardar</span>.</p>
+  </div>
+</section>
+
+<!-- ============================ 1 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">1</span>Apresentação da plataforma</h2>
+  <p class="intro">A <strong>Direção de Turma</strong> é a aplicação web do colégio para a gestão das turmas, das classificações e do acompanhamento dos alunos. Funciona no browser (computador, tablet ou telemóvel) e pode ser instalada como aplicação.</p>
+
+  <h3>Dois painéis, duas funções</h3>
+  <p>Cada professor pode desempenhar duas funções distintas, e a aplicação disponibiliza um painel para cada uma:</p>
+  <table>
+    <tr><th style="width: 24%">Painel</th><th>Finalidade</th><th style="width: 34%">Turmas apresentadas</th></tr>
+    <tr><td><strong>Turmas que leciono</strong></td><td>Trabalho enquanto professor de disciplina: consulta das turmas, lançamento e importação de classificações, preparação do Conselho de Turma.</td><td>As turmas <strong>selecionadas pelo próprio professor</strong> (capítulo 4).</td></tr>
+    <tr><td><strong>Painel DT</strong></td><td>Trabalho enquanto diretor de turma: alunos, encarregados de educação, reuniões, seguimentos, comentários do DT e relatórios.</td><td><strong>Automaticamente</strong>, apenas as turmas de que o professor é diretor de turma.</td></tr>
+  </table>
+
+  <h3>Perfis de acesso</h3>
+  <p>O acesso é controlado no servidor, e não apenas no ecrã: nenhum professor consegue consultar dados de turmas a que não tem acesso.</p>
+  <table>
+    <tr><th>Funcionalidade</th><th class="c" style="width: 22%">Professor da turma</th><th class="c" style="width: 22%">Diretor de turma</th></tr>
+    <tr><td>Lista de alunos da turma</td><td class="c sim">✓</td><td class="c sim">✓</td></tr>
+    <tr><td>Avaliações: consultar, registar, importar, editar classificações</td><td class="c sim">✓</td><td class="c sim">✓</td></tr>
+    <tr><td>Conselho de Turma (apresentação, PDF, PowerPoint)</td><td class="c sim">✓</td><td class="c sim">✓</td></tr>
+    <tr><td>Relatórios por aluno (PDF), incluindo os comentários do DT</td><td class="c sim">✓</td><td class="c sim">✓</td></tr>
+    <tr><td>Redigir os Comentários do DT</td><td class="c nao">—</td><td class="c sim">✓</td></tr>
+    <tr><td>Documentos da turma</td><td class="c nao">—</td><td class="c sim">✓</td></tr>
+    <tr><td>Ficha do aluno: encarregados, acompanhamento, reuniões, documentos, ocorrências, histórico</td><td class="c nao">—</td><td class="c sim">✓</td></tr>
+    <tr><td>Copiar os emails dos encarregados de educação</td><td class="c nao">—</td><td class="c sim">✓</td></tr>
+  </table>
+
+  <div class="caixa dica">
+    <b>Nota</b>
+    <p>Uma turma pode ter <strong>dois diretores de turma</strong> em simultâneo (codireção). Ambos dispõem exatamente dos mesmos acessos.</p>
+    <p>O diretor de turma tem sempre acesso à respetiva turma, mesmo que não a tenha adicionado às “Turmas que leciono”.</p>
+  </div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">2</span>Primeiro acesso, passo a passo</h2>
+  <p class="intro">No primeiro acesso, a aplicação conduz o professor por três passos obrigatórios. O processo demora cerca de dois minutos e realiza-se apenas uma vez.</p>
+
+  <div class="caixa dica">
+    <b>Requisitos</b>
+    <ul>
+      <li>Email institucional, no formato <code>nome.apelido@colegio-ramalhao.com</code>.</li>
+      <li>A <strong>palavra-passe inicial</strong> comunicada pela escola (válida apenas para o primeiro acesso).</li>
+      <li>Um browser atualizado (Chrome, Edge, Safari ou Firefox) e ligação à internet.</li>
+    </ul>
+  </div>
+
+  <div class="fluxo">
+    <div><b>1. Entrar</b>email + palavra-passe inicial</div><i>›</i>
+    <div><b>2. Nova palavra-passe</b>pessoal, com 8 ou mais caracteres</div><i>›</i>
+    <div><b>3. Selecionar turmas</b>lecionadas e de direção</div><i>›</i>
+    <div class="fim"><b>Concluído</b>Painel DT</div>
+  </div>
+
+  <div class="duas">
+    <div>
+      <ol class="passos">
+        <li><strong>Abra a aplicação</strong>Utilize o endereço fornecido pela escola. É apresentado o ecrã <em>Direção de Turma</em>, com os campos Email e Palavra-passe.</li>
+        <li><strong>Introduza o email institucional</strong>Em minúsculas, no formato <code>nome.apelido@colegio-ramalhao.com</code> — por exemplo, <code>maria.silva@colegio-ramalhao.com</code>.</li>
+        <li><strong>Introduza a palavra-passe inicial</strong>A palavra-passe fornecida pela escola. O ícone do olho permite visualizar o texto introduzido.</li>
+        <li><strong>Carregue em <span class="ui prim">Entrar</span></strong>No primeiro acesso, a conta é criada nesse momento, sem necessidade de registo prévio.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="ecra">
+        <div class="ecra-corpo">
+          <div class="login-mock">
+            <div class="t">DIREÇÃO DE TURMA</div>
+            <label>Email</label><div class="in">nome.apelido@colegio-ramalhao.com</div>
+            <label>Palavra-passe</label><div class="in">••••••••</div>
+            <div class="bt">Entrar</div>
+            <div class="bt2">📄 Guia do professor (PDF)</div>
+          </div>
+        </div>
+      </div>
+      <p class="legenda-ecra">Ecrã de entrada. O botão inferior descarrega este guia.</p>
+    </div>
+  </div>
+
+  <h3>Passo 2 — Definição da palavra-passe pessoal</h3>
+  <p>De seguida, é apresentado o ecrã <strong>Mudar palavra-passe</strong>. A palavra-passe inicial deixa de ser válida assim que for definida a nova.</p>
+  <ol class="passos">
+    <li><strong>Introduza a nova palavra-passe</strong>Deve ter <strong>pelo menos 8 caracteres</strong>. Recomenda-se a combinação de letras, números e um símbolo.</li>
+    <li><strong>Repita-a em “Confirmar nova palavra-passe”</strong>Ambas devem ser iguais.</li>
+    <li><strong>Carregue em <span class="ui prim">Guardar e continuar</span></strong>A partir deste momento, o acesso faz-se sempre com esta palavra-passe.</li>
+  </ol>
+  <div class="caixa importante">
+    <b>Importante</b>
+    <p>Não utilize a mesma palavra-passe do email ou de outros serviços e não a partilhe. Esta aplicação contém dados pessoais de alunos e famílias.</p>
+  </div>
+
+  <h3>Passo 3 — Seleção das turmas</h3>
+  <p>Por fim, é apresentado o ecrã <strong>Seleciona as turmas que lecionas</strong>, com todas as turmas do colégio agrupadas por ciclo.</p>
+  <ol class="passos">
+    <li><strong>Assinale cada turma a que leciona</strong>Estas turmas passam a constar do painel “Turmas que leciono”.</li>
+    <li><strong>Verifique a etiqueta <span class="tag-dt">DT</span></strong>Surge nas turmas em que já se encontra registado como diretor de turma. Caso seja DT de uma turma que <em>não</em> apresente a etiqueta, assinale <span class="ui">Sou DT desta turma</span> junto da mesma (ver capítulo 4).</li>
+    <li><strong>Carregue em <span class="ui prim">Guardar</span></strong>É apresentado o painel “Turmas que leciono”. O Painel DT passa a mostrar as turmas de direção.</li>
+  </ol>
+
+  <div class="caixa ok">
+    <b>Configuração concluída</b>
+    <p>Nos acessos seguintes basta o email e a palavra-passe pessoal. A sessão permanece aberta neste browser até carregar em <span class="ui">Sair</span>.</p>
+  </div>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">3</span>Navegação na aplicação</h2>
+  <p class="intro">Todas as páginas partilham a mesma barra superior, a partir da qual se acede às diferentes áreas.</p>
+
+  <div class="ecra">
+    <div class="ecra-barra"><b>DIREÇÃO DE TURMA</b><div><span class="on">Painel DT</span><span>Turmas que leciono</span><span>Perfil</span><span>Sair</span></div></div>
+  </div>
+
+  <table>
+    <tr><th style="width: 26%">Menu</th><th>Conteúdo</th></tr>
+    <tr><td><strong>Painel DT</strong></td><td>Página inicial. Resumo das turmas dirigidas, situações pendentes e agenda (capítulo 5).</td></tr>
+    <tr><td><strong>Turmas que leciono</strong></td><td>Turmas lecionadas, com acesso às classificações de várias turmas em simultâneo (capítulo 6).</td></tr>
+    <tr><td><strong>Perfil</strong></td><td>Alteração da palavra-passe, horário e tarefas pessoais (capítulo 12).</td></tr>
+    <tr><td><strong>Sair</strong></td><td>Termina a sessão. Deve ser sempre utilizado em computadores partilhados.</td></tr>
+    <tr><td><strong>Logótipo</strong></td><td>Regressa sempre ao Painel DT.</td></tr>
+  </table>
+
+  <h3>Na página de uma turma ou de um aluno</h3>
+  <ul>
+    <li>No topo da página encontra-se o <strong>caminho de navegação</strong> (ex.: <em>Painel DT / Turma</em>), que permite regressar à página anterior.</li>
+    <li>Abaixo do título encontra-se uma <strong>barra de secções</strong> (Alunos, Comentários do DT, Documentos, Avaliações…), que permite avançar diretamente para a secção pretendida.</li>
+    <li>As janelas de trabalho (Avaliações, Importar notas, Editar notas, Conselho de Turma) fecham-se com o botão <span class="ui">✕</span> no canto ou com a tecla <strong>Esc</strong>.</li>
+  </ul>
+
+  <h3>Instalação no telemóvel ou no computador</h3>
+  <p>A aplicação pode ser instalada como qualquer outra aplicação, com ícone próprio:</p>
+  <ul>
+    <li><strong>Computador (Chrome/Edge) e Android:</strong> carregue no botão <span class="ui">📲 Instalar</span> apresentado na página, ou no ícone de instalação da barra de endereço.</li>
+    <li><strong>iPhone/iPad (Safari):</strong> botão <em>Partilhar</em> → <em>Adicionar ao ecrã principal</em>.</li>
+  </ul>
+  <div class="caixa dica">
+    <b>Sugestão</b>
+    <p>As atualizações da aplicação são aplicadas automaticamente. Se algum conteúdo parecer desatualizado, feche e volte a abrir a página (ou prima <strong>Ctrl+F5</strong> no computador).</p>
+  </div>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">4</span>Seleção das turmas lecionadas e confirmação de DT</h2>
+  <p class="intro">A seleção de turmas pode ser alterada a qualquer momento — por exemplo, quando é atribuída uma nova turma a meio do ano letivo.</p>
+
+  <h3>Alterar as turmas lecionadas</h3>
+  <ol class="passos">
+    <li><strong>Aceda a <span class="ui">Turmas que leciono</span> no menu</strong></li>
+    <li><strong>Carregue em <span class="ui">Gerir seleção</span></strong>Situado junto ao título “Turmas”.</li>
+    <li><strong>Assinale ou retire as turmas pretendidas</strong>As turmas estão agrupadas por ciclo; cada uma indica o nome e o ano.</li>
+    <li><strong>Carregue em <span class="ui prim">Guardar</span></strong>Ou em <span class="ui">Cancelar</span> para sair sem alterações.</li>
+  </ol>
+
+  <div class="ecra">
+    <div class="ecra-corpo">
+      <div style="font-weight: 700; color: var(--azul); margin-bottom: 2mm">Seleciona as turmas que lecionas</div>
+      <div style="font-size: 7.5pt; color: var(--suave); margin-bottom: 1mm">3.º CICLO</div>
+      <div class="check">
+        <div><span><span class="box v"></span>7.ºA (7º ano)</span><span class="tag-dt">DT</span></div>
+        <div><span><span class="box v"></span>8.ºB (8º ano)</span><span style="color: var(--suave)"><span class="box"></span>Sou DT desta turma</span></div>
+        <div><span><span class="box"></span>9.ºA (9º ano)</span><span style="color: var(--suave)"><span class="box"></span>Sou DT desta turma</span></div>
+        <div><span><span class="box v"></span>9.ºB (9º ano)</span><span style="color: var(--suave)"><span class="box"></span>Sou DT desta turma</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="legenda-ecra">Quadrado à esquerda = turma lecionada. À direita: etiqueta DT ou a opção “Sou DT desta turma”.</p>
+
+  <h3>“Sou DT desta turma”</h3>
+  <p>Caso seja diretor de turma e a turma <strong>não conste do Painel DT</strong> (nem apresente a etiqueta <span class="tag-dt">DT</span>), assinale <span class="ui">Sou DT desta turma</span> e carregue em <span class="ui prim">Guardar</span>.</p>
+  <ul>
+    <li>A confirmação só é aceite se o nome do professor corresponder ao diretor de turma registado pela escola para essa turma.</li>
+    <li>Caso surja a mensagem <em>“O teu nome não corresponde ao DT registado para esta turma”</em> ou <em>“Esta turma não tem DT registado”</em>, contacte a administração da plataforma para efetuar a associação.</li>
+    <li>As restantes alterações (turmas lecionadas) são guardadas normalmente.</li>
+  </ul>
+
+  <div class="caixa atencao">
+    <b>Atenção</b>
+    <p>Assinalar uma turma em “Turmas que leciono” <strong>não</strong> atribui a direção dessa turma nem dá acesso à ficha dos alunos — apenas às avaliações. A direção de turma é atribuída pela escola.</p>
+  </div>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">5</span>Painel DT</h2>
+  <p class="intro">É a primeira página apresentada após a entrada. Mostra apenas as turmas de que o professor é diretor de turma no ano letivo em curso.</p>
+
+  <div class="ecra">
+    <div class="ecra-barra"><b>DIREÇÃO DE TURMA</b><div><span class="on">Painel DT</span><span>Turmas que leciono</span><span>Perfil</span><span>Sair</span></div></div>
+    <div class="ecra-corpo">
+      <div class="metricas">
+        <div><small>Turmas que dirijo</small><strong>1</strong></div>
+        <div><small>Alunos acompanhados</small><strong>26</strong></div>
+        <div><small>Seguimentos pendentes</small><strong style="color: var(--laranja-esc)">3</strong></div>
+        <div><small>Reuniões por tratar</small><strong>2</strong></div>
+      </div>
+      <div class="linha-turma"><span class="m">07</span><span><b>7.ºA (7º ano)</b> · 3.º Ciclo</span><span style="margin-left: auto">›</span></div>
+    </div>
+  </div>
+
+  <h3>Áreas do painel</h3>
+  <table>
+    <tr><th style="width: 28%">Área</th><th>Finalidade</th></tr>
+    <tr><td><strong>Indicadores</strong></td><td>Número de turmas dirigidas, alunos acompanhados, seguimentos pendentes e reuniões com encarregados por tratar.</td></tr>
+    <tr><td><strong>Em atenção</strong></td><td>As cinco situações mais urgentes (seguimentos com data e pedidos de reunião), ordenadas por data. Ao selecionar uma, abre-se a ficha do aluno.</td></tr>
+    <tr><td><strong>Turmas que dirijo</strong></td><td>Ao selecionar uma turma, abre-se a respetiva página (capítulo 7).</td></tr>
+    <tr><td><strong>Copiar emails dos encarregados</strong></td><td>Copia de uma só vez os emails de todos os encarregados de educação das turmas dirigidas, separados por ponto e vírgula, para colar no campo <strong>Bcc</strong> do email.</td></tr>
+    <tr><td><strong>Agenda</strong></td><td>Calendário mensal com reuniões (pedidas, agendadas, realizadas) e seguimentos. Utilize ‹ › para mudar de mês e selecione um dia para consultar o detalhe.</td></tr>
+  </table>
+
+  <div class="caixa importante">
+    <b>Proteção de dados</b>
+    <p>Ao enviar emails a vários encarregados de educação, coloque os endereços em <strong>Bcc</strong> (cópia oculta) — nunca em “Para” ou “Cc” — para não expor os contactos das famílias.</p>
+  </div>
+
+  <div class="caixa dica">
+    <b>Professores sem direção de turma</b>
+    <p>Se não dirigir nenhuma turma, o painel indica “Ainda não és diretor de turma de nenhuma turma este ano letivo” e apresenta um atalho para as <strong>Turmas que leciono</strong>. Trata-se de uma situação normal: o trabalho é feito a partir desse painel.</p>
+  </div>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">6</span>Turmas que leciono</h2>
+  <p class="intro">Painel do professor de disciplina. Permite aceder às turmas lecionadas e trabalhar as classificações de várias turmas em simultâneo.</p>
+
+  <h3>Topo da página</h3>
+  <ul>
+    <li><strong>Indicadores:</strong> turmas lecionadas, turmas de direção, número de alunos e ciclos.</li>
+    <li><strong>Turmas:</strong> lista das turmas selecionadas; selecione uma para a abrir. O botão <span class="ui">Gerir seleção</span> permite alterar a lista (capítulo 4).</li>
+  </ul>
+
+  <h3>Avaliações das turmas que leciono</h3>
+  <p>Esta secção reúne as avaliações de todas as turmas lecionadas. Os filtros permitem definir o que é apresentado:</p>
+  <table>
+    <tr><th style="width: 24%">Filtro</th><th>Utilização</th></tr>
+    <tr><td><strong>Turmas</strong></td><td>Assinale as turmas a incluir. <span class="ui">Todas</span> / <span class="ui">Nenhuma</span> assinalam ou retiram todas.</td></tr>
+    <tr><td><strong>Disciplinas</strong></td><td>Permite, por exemplo, mostrar apenas as disciplinas que leciona.</td></tr>
+    <tr><td><strong>Alunos</strong></td><td>Pesquise pelo nome e assinale os alunos a analisar.</td></tr>
+    <tr><td><strong>Momentos</strong></td><td>1.º P Intercalar, 1.º P Final, 2.º P Intercalar, 2.º P Final, 3.º P Final (e testes/trabalhos). É possível escolher vários.</td></tr>
+  </table>
+  <p>Abaixo é apresentado um resumo (média, número de avaliações, positivas e negativas) e a lista das avaliações correspondentes.</p>
+
+  <h3>Botões de ação</h3>
+  <ul>
+    <li><span class="ui prim">Editar notas</span> — abre a pauta para lançar ou corrigir classificações (secção 8.3).</li>
+    <li><span class="ui">Importar notas</span> — importa um ficheiro Excel com as classificações de uma ou várias turmas (secção 8.2).</li>
+    <li><span class="ui">Conselho de Turma</span> — prepara a apresentação para a reunião (capítulo 10).</li>
+  </ul>
+  <div class="caixa dica">
+    <b>Sugestão</b>
+    <p>Quando leciona a mesma disciplina a várias turmas, pode importar <strong>um único ficheiro Excel</strong> com todas: a aplicação identifica cada aluno e associa as classificações à turma correta.</p>
+  </div>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">7</span>Página da turma</h2>
+  <p class="intro">Acede-se a partir do Painel DT ou das Turmas que leciono. O conteúdo apresentado depende de o professor ser DT da turma ou apenas professor de uma disciplina.</p>
+
+  <table>
+    <tr><th style="width: 26%">Secção</th><th>Conteúdo</th><th class="c" style="width: 18%">Acesso</th></tr>
+    <tr><td><strong>Alunos</strong></td><td>Lista da turma com pesquisa por nome ou número. Ao selecionar um aluno, abre-se a respetiva ficha.</td><td class="c">Todos</td></tr>
+    <tr><td><strong>Comentários do DT</strong></td><td>Um comentário por aluno e por momento de avaliação (capítulo 9).</td><td class="c">DT</td></tr>
+    <tr><td><strong>Documentos da turma</strong></td><td>Arquivo partilhado: atas, autorizações, modelos, entre outros.</td><td class="c">DT</td></tr>
+    <tr><td><strong>Avaliações</strong></td><td>Abre a janela de avaliações da turma (capítulo 8).</td><td class="c">Todos</td></tr>
+    <tr><td><strong>Conselho de Turma</strong></td><td>Abre diretamente a apresentação do Conselho de Turma (capítulo 10).</td><td class="c">Todos</td></tr>
+  </table>
+
+  <h3>Documentos da turma</h3>
+  <ol class="passos">
+    <li><strong>Carregue em <span class="ui">+ Adicionar documento</span></strong></li>
+    <li><strong>Preencha o Título e a Categoria</strong>Ex.: “Ata do Conselho de Turma — 1.º P”, categoria “Ata”.</li>
+    <li><strong>Selecione o ficheiro e carregue em <span class="ui prim">Carregar</span></strong>Para abrir um documento utilize <span class="ui">Ver</span>; para o eliminar, <span class="ui">✕</span> (é pedida confirmação).</li>
+  </ol>
+
+  <h3>Janela de Avaliações</h3>
+  <p>Na janela <strong>Avaliações</strong> encontram-se, no topo, os botões de trabalho e, abaixo, os filtros (Aluno, Disciplina, Momentos) e quatro vistas:</p>
+  <table>
+    <tr><th style="width: 24%">Vista</th><th>Conteúdo</th></tr>
+    <tr><td><strong>Avaliações</strong></td><td>Lista de todas as avaliações. <span class="ui">✎</span> edita uma avaliação; <span class="ui">✕</span> elimina-a.</td></tr>
+    <tr><td><strong>Por disciplina</strong></td><td>Evolução das classificações de cada disciplina ao longo dos momentos.</td></tr>
+    <tr><td><strong>Por aluno</strong></td><td>Percurso de cada aluno em todas as disciplinas.</td></tr>
+    <tr><td><strong>Dashboard</strong></td><td>Gráficos: média por momento, positivas vs. negativas, média por disciplina e por aluno.</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">8</span>Classificações: importar, editar e registar</h2>
+  <p class="intro">Existem quatro formas de introduzir classificações na plataforma. Para as classificações de período, a mais rápida é <strong>importar o ficheiro Excel</strong>; para correções pontuais, <strong>Editar notas</strong>.</p>
+
+  <h3>8.1 Momentos de avaliação</h3>
+  <p>Todas as classificações de período pertencem a um <strong>momento</strong>. Existem cinco por ano letivo:</p>
+  <table>
+    <tr><th>1.º Período</th><th>2.º Período</th><th>3.º Período</th></tr>
+    <tr><td>1.º P · Intercalar<br />1.º P · Final</td><td>2.º P · Intercalar<br />2.º P · Final</td><td>3.º P · Final<br /><span style="color: var(--suave)">(sem intercalar)</span></td></tr>
+  </table>
+  <p>Cada aluno tem <strong>uma classificação por disciplina e por momento</strong>, com os domínios opcionais <em>Saber Ser</em>, <em>Saber Fazer</em>, <em>Saber Saber</em> e um <em>comentário</em>. Testes, fichas e trabalhos são registados à parte (“Testes e trabalhos”) e podem ser vários.</p>
+
+  <table>
+    <tr><th style="width: 26%">Objetivo</th><th>Ferramenta</th><th style="width: 22%">Localização</th></tr>
+    <tr><td>Lançar as classificações do período de uma ou várias turmas</td><td><span class="ui">Importar notas</span> (Excel)</td><td>Turma › Avaliações<br />Turmas que leciono</td></tr>
+    <tr><td>Introduzir ou corrigir classificações diretamente na pauta</td><td><span class="ui prim">Editar notas</span></td><td>Turma › Avaliações<br />Turmas que leciono · Aluno</td></tr>
+    <tr><td>Registar um teste para toda a turma</td><td><span class="ui">+ Registar em lote</span></td><td>Turma › Avaliações</td></tr>
+    <tr><td>Registar uma avaliação de um único aluno</td><td><span class="ui">+ Registar avaliação</span></td><td>Turma › Avaliações · Aluno</td></tr>
+  </table>
+
+  <h3>8.2 Importar classificações a partir do Excel</h3>
+  <p>A importação lê o ficheiro, apresenta uma <strong>pré-visualização da pauta</strong> e só grava os dados depois de carregar em Guardar. Até lá, nada é escrito na base de dados.</p>
+
+  <h4>Formato do ficheiro</h4>
+  <ul>
+    <li>Formato <strong>.xlsx</strong> (são também aceites .xls, .xlsm, .ods e .csv). Pode conter várias folhas e várias turmas.</li>
+    <li>Uma <strong>linha de títulos</strong> com uma coluna para o nome do aluno (a coluna <em>Turma</em> é opcional).</li>
+    <li>Para cada disciplina, a coluna <strong>Nota Final</strong> e, se existirem, <strong>Saber Ser</strong>, <strong>Saber Fazer</strong>, <strong>Saber Saber</strong> e <strong>Comentário</strong>.</li>
+    <li>Classificações na escala de <strong>0 a 20</strong>; é aceite tanto a vírgula como o ponto decimal.</li>
+  </ul>
+  <p style="break-after: avoid">A aplicação reconhece automaticamente os formatos habituais:</p>
+  <table>
+    <tr><th style="width: 8%">Tipo</th><th>Estrutura do cabeçalho</th></tr>
+    <tr><td class="c"><b>A</b></td><td><code>Aluno | Português – Saber Ser | Português – Saber Fazer | … | Português – Nota Final</code></td></tr>
+    <tr><td class="c"><b>B</b></td><td>Uma linha com o nome da disciplina e, abaixo, <code>Saber Ser | Saber Fazer | Saber Saber | Nota Final</code></td></tr>
+    <tr><td class="c"><b>C</b></td><td>Apenas <code>Saber Ser | Saber Fazer | …</code> repetido, sem o nome da disciplina — a aplicação sugere a ordem e pede confirmação.</td></tr>
+    <tr><td class="c"><b>D</b></td><td><code>Aluno | Português | Inglês | Matemática | …</code> — apenas a classificação final de cada disciplina.</td></tr>
+  </table>
+
+  <h4>Procedimento</h4>
+  <ol class="passos">
+    <li><strong>Abra <span class="ui">Importar notas</span></strong>Na janela Avaliações de uma turma, ou nas Turmas que leciono (para várias turmas em simultâneo).</li>
+    <li><strong>Carregue o ficheiro</strong>Arraste o ficheiro Excel para a área <em>“Larga aqui o Excel das notas”</em>, ou clique nessa área para o selecionar. Em alternativa, <strong>copie as células no Excel e prima Ctrl+V</strong> na janela.</li>
+    <li><strong>Confirme o momento</strong>Escolha o <strong>Período</strong> (1.º, 2.º, 3.º), <strong>Que notas são?</strong> (Intercalar ou Final) e a <strong>Data</strong>. A aplicação procura deduzi-los a partir do nome do ficheiro — confirme sempre.</li>
+    <li><strong>Se solicitado, confirme as disciplinas</strong>Quando o ficheiro não indica o nome das disciplinas, preencha cada bloco e assinale <em>“As disciplinas estão pela ordem certa”</em>.</li>
+    <li><strong>Reveja a pauta</strong>Leia os avisos (alunos não encontrados, classificações a substituir). Clique numa classificação para a consultar ou corrigir. Retire o visto de um aluno ou de uma disciplina para os excluir da importação.</li>
+    <li><strong>Carregue em <span class="ui prim">Guardar em 1.º P · Final</span></strong>(o texto varia consoante o momento). No final é apresentada a mensagem “Notas guardadas”, com o número de classificações novas e alteradas.</li>
+  </ol>
+
+  <div class="ecra">
+    <div class="ecra-corpo">
+      <table class="pauta">
+        <tr><th>Aluno</th><th class="c">Port.</th><th class="c">Mat.</th><th class="c">Ing.</th></tr>
+        <tr><td><span class="box v"></span>Ana Costa</td><td class="c"><span class="cel nova">15</span></td><td class="c"><span class="cel muda"><s>12</s> 13</span></td><td class="c"><span class="cel igual">16</span></td></tr>
+        <tr><td><span class="box v"></span>Bruno Dias</td><td class="c"><span class="cel nova">11</span></td><td class="c"><span class="cel nova neg">8</span></td><td class="c"><span class="cel igual">12</span></td></tr>
+      </table>
+      <div style="margin-top: 2mm; font-size: 7.5pt; color: var(--suave)"><span class="cel nova">&nbsp;</span> Nova &nbsp; <span class="cel muda">&nbsp;</span> Alterada (classificação anterior riscada) &nbsp; <span class="cel igual">&nbsp;</span> Já guardada &nbsp; <span class="neg">8</span> negativa</div>
+    </div>
+  </div>
+  <p class="legenda-ecra">Pré-visualização da importação: as cores indicam o que acontecerá a cada classificação.</p>
+
+  <div class="caixa atencao">
+    <b>Antes de guardar, confirme</b>
+    <ul>
+      <li>Se o <strong>período e o tipo</strong> (Intercalar/Final) estão corretos. Um aviso de que o ficheiro “substitui muitas notas já guardadas” indica, quase sempre, um momento incorreto.</li>
+      <li>Os <strong>alunos não encontrados</strong> (nome diferente do registado) não são importados — corrija o nome no Excel ou lance a classificação manualmente.</li>
+    </ul>
+  </div>
+  <div class="caixa dica">
+    <b>Importação repetível</b>
+    <p>Importar novamente o mesmo ficheiro não duplica classificações: as que já existem surgem como “Já guardada” e são ignoradas. Se a ligação falhar durante a gravação, volte a carregar o mesmo ficheiro.</p>
+  </div>
+
+  <h3>8.3 Editar notas (pauta)</h3>
+  <p>Abre uma pauta <strong>alunos × disciplinas</strong> com todas as classificações do momento escolhido, editáveis como numa folha de cálculo.</p>
+  <ol class="passos">
+    <li><strong>Carregue em <span class="ui prim">Editar notas</span></strong>Disponível na turma (janela Avaliações), nas Turmas que leciono, na ficha do aluno e no Conselho de Turma.</li>
+    <li><strong>Escolha a Turma, o Período e as Notas</strong>Intercalar, Final ou <em>Testes e trabalhos</em> (lista de testes, cada um com o botão <span class="ui">Editar</span>).</li>
+    <li><strong>Clique numa classificação e escreva</strong>A tecla <strong>Enter</strong> ou as <strong>setas ↑ ↓</strong> avançam para o aluno seguinte. O botão <span class="ui">⋯</span> junto da classificação abre os domínios (Saber Ser/Fazer/Saber) e o comentário; <span class="ui">●</span> indica que já estão preenchidos.</li>
+    <li><strong>Carregue em <span class="ui prim">Guardar em …</span></strong>O rodapé indica o número de classificações alteradas. <span class="ui">Anular</span> desfaz as alterações ainda não guardadas.</li>
+  </ol>
+  <div class="caixa atencao">
+    <b>Atenção</b>
+    <p>As classificações devem situar-se entre <strong>0 e 20</strong>; as inválidas ficam assinaladas e o botão Guardar fica bloqueado. Ao fechar a janela com alterações por guardar, a aplicação pede confirmação. A indicação <span class="ui">×2</span> numa célula assinala classificações repetidas: abra-a para eliminar a que está em excesso.</p>
+  </div>
+
+  <h3>8.4 Registar uma avaliação ou um teste para a turma</h3>
+  <h4>Para toda a turma — <span class="ui">+ Registar em lote</span></h4>
+  <ol class="passos">
+    <li><strong>Preencha os dados comuns</strong>Disciplina, Período, Data, Tipo (Teste, Questão Aula, Trabalho, Apresentação, Oralidade, Projeto, Ficha, Avaliação Intercalar, Avaliação Final de Período, Outro), Designação (ex.: “Teste de Funções”), Escala e Peso % (opcional).</li>
+    <li><strong>Introduza a classificação de cada aluno</strong>Deixe em branco os alunos aos quais não pretende registar avaliação.</li>
+    <li><strong>Carregue em <span class="ui prim">Guardar avaliações</span></strong></li>
+  </ol>
+  <h4>Para um único aluno — <span class="ui">+ Registar avaliação</span></h4>
+  <p>O mesmo formulário, aplicado a um aluno, com os campos dos domínios e uma observação. Conclua com <span class="ui prim">Guardar avaliação</span>.</p>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">9</span>Comentários do DT e relatórios por aluno</h2>
+  <p class="intro">O diretor de turma pode redigir um comentário por aluno para cada momento de avaliação. Esse comentário é impresso no <strong>Relatório de Avaliação</strong> em PDF, antes das assinaturas.</p>
+
+  <h3>Redigir os comentários (apenas DT)</h3>
+  <ol class="passos">
+    <li><strong>Abra a turma e aceda à secção <em>Comentários do DT</em></strong></li>
+    <li><strong>Escolha o Momento</strong>1.º P Intercalar, 1.º P Final, 2.º P Intercalar, 2.º P Final ou 3.º P Final.</li>
+    <li><strong>Escreva o comentário na caixa de cada aluno</strong>O texto é gravado <strong>automaticamente</strong> ao sair da caixa (ao clicar noutro local ou ao passar ao aluno seguinte). Não existe botão Guardar.</li>
+  </ol>
+  <div class="caixa dica">
+    <b>Nota</b>
+    <p>Os comentários do DT são independentes das disciplinas: não entram nas médias, gráficos, pautas nem no Conselho de Turma. Todos os professores da turma os veem no relatório, mas apenas o DT os pode redigir.</p>
+  </div>
+
+  <h3>Gerar os relatórios por aluno (PDF)</h3>
+  <ol class="passos">
+    <li><strong>Na turma, abra <em>Avaliações</em></strong></li>
+    <li><strong>Em <em>Momentos</em>, mantenha ativo apenas um</strong>Ex.: apenas “1.º P · Final”. Os relatórios referem-se sempre a um único momento.</li>
+    <li><strong>Carregue em <span class="ui">Relatórios por aluno</span></strong>Abre-se uma nova janela com um relatório por aluno: classificações por disciplina, domínios, comentários dos professores e comentário do DT.</li>
+    <li><strong>Imprima ou guarde em PDF</strong>Na janela de impressão, selecione <em>Guardar como PDF</em> como destino.</li>
+  </ol>
+  <div class="caixa atencao">
+    <b>Se a janela não abrir</b>
+    <p>O browser pode ter bloqueado a nova janela. Permita <strong>pop-ups</strong> para este site (ícone na barra de endereço) e tente novamente. A mensagem “Não há notas registadas para este momento” significa que as classificações desse momento ainda não foram lançadas.</p>
+  </div>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">10</span>Conselho de Turma</h2>
+  <p class="intro">A aplicação gera de imediato a apresentação para a reunião de Conselho de Turma a partir das classificações guardadas, com a estrutura já utilizada pelo colégio: capa, negativas, médias, quadro-resumo, um diapositivo por aluno e síntese.</p>
+
+  <ol class="passos">
+    <li><strong>Abra <span class="ui">Conselho de Turma</span></strong>Na página da turma (barra de secções ou janela Avaliações) ou nas Turmas que leciono.</li>
+    <li><strong>Selecione as turmas</strong>Caso tenha várias, ative as que pretende incluir (botões no topo).</li>
+    <li><strong>Defina o conteúdo</strong>Em <em>Mostrar</em>, o momento (ex.: 1.º P · Final). Em <em>Comparar com</em>, um momento anterior (ex.: 1.º P · Intercalar), para evidenciar subidas e descidas — ou “Sem comparação”.</li>
+    <li><strong>Reveja os diapositivos</strong>São apresentados de imediato na janela. Caso detete uma classificação incorreta, utilize <span class="ui">Editar notas</span>: ao guardar, a apresentação é atualizada automaticamente.</li>
+    <li><strong>Apresente ou exporte</strong>
+      <span class="ui prim">Apresentar</span> abre em ecrã inteiro para projeção na reunião ·
+      <span class="ui">PDF</span> para arquivo ou impressão ·
+      <span class="ui">PowerPoint</span> descarrega um ficheiro .pptx editável.</li>
+  </ol>
+  <div class="caixa dica">
+    <b>Nota</b>
+    <p>Os alunos sem classificações no momento escolhido não são incluídos (a aplicação indica quantos são). Se a janela indicar que “ainda não há notas intercalares nem finais”, importe-as primeiro (secção 8.2).</p>
+  </div>
+</section>
+
+<!-- ============================ 11 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">11</span>Ficha do aluno</h2>
+  <p class="intro">Abre-se ao selecionar um aluno. O diretor de turma tem acesso a toda a informação; o professor de disciplina apenas às Avaliações do aluno.</p>
+
+  <p>No topo: nome, turma, número (editável em <span class="ui">✎</span>) e um resumo com o encarregado principal, o último contacto, os seguimentos por concluir e o número de documentos.</p>
+
+  <table>
+    <tr><th style="width: 26%">Secção</th><th>Funcionalidades</th></tr>
+    <tr><td><strong>Encarregados</strong></td><td>Consultar, adicionar e editar os encarregados de educação e respetivos contactos. Os ícones de cópia copiam o email ou o telefone.</td></tr>
+    <tr><td><strong>Acompanhamento</strong></td><td><span class="ui">+ Novo registo</span>: tipo (Nota, Contacto com EE, Reunião, Outro), data e resumo. Ao assinalar <em>Precisa de seguimento</em> e indicar a data, o registo passa a constar do Painel DT e da agenda.</td></tr>
+    <tr><td><strong>Reuniões</strong></td><td><span class="ui">+ Pedir reunião</span> com os assuntos a tratar. Em seguida: <span class="ui">Agendar</span> (data, hora, local) › <span class="ui">Confirmar</span> › <span class="ui">Registar notas</span> (tópicos abordados e notas) ou <span class="ui">Cancelar</span>.</td></tr>
+    <tr><td><strong>Documentos</strong></td><td>Ficheiros do aluno (autorizações, relatórios, etc.): <span class="ui">+ Adicionar documento</span>.</td></tr>
+    <tr><td><strong>Avaliações</strong></td><td>Classificações do aluno, evolução e dashboard. Inclui também <span class="ui prim">Editar notas</span> e <span class="ui">+ Registar avaliação</span>.</td></tr>
+    <tr><td><strong>Ocorrências</strong></td><td>Ocorrências registadas pelos professores no Scriptorium — apenas consulta.</td></tr>
+    <tr><td><strong>Histórico escolar</strong></td><td>Matrículas por ano letivo e classificações de anos anteriores.</td></tr>
+  </table>
+
+  <h3>Mudar um aluno de turma</h3>
+  <p>No subtítulo do aluno, o botão <span class="ui">✎</span> junto da turma abre <em>Mudar de turma</em>. O aluno é transferido para a nova turma sem perda de dados (classificações, registos, documentos); o histórico de matrículas mantém a turma anterior e o acompanhamento passa para o DT da nova turma.</p>
+</section>
+
+<!-- ============================ 12 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">12</span>Perfil</h2>
+  <p class="intro">Acessível através do menu <strong>Perfil</strong>.</p>
+  <table>
+    <tr><th style="width: 28%">Secção</th><th>Finalidade</th></tr>
+    <tr><td><strong>Mudar palavra-passe</strong></td><td>Permite definir uma nova palavra-passe a qualquer momento (mínimo de 8 caracteres), confirmando com <span class="ui prim">Guardar nova palavra-passe</span>.</td></tr>
+    <tr><td><strong>O meu horário</strong></td><td>Permite guardar o ficheiro do horário (<span class="ui">+ Adicionar ficheiro</span>) para consulta rápida.</td></tr>
+    <tr><td><strong>As minhas tarefas</strong></td><td>Lista pessoal de tarefas. Escreva a tarefa e carregue em <span class="ui prim">+ Adicionar</span>.</td></tr>
+  </table>
+
+  <h2 style="margin-top: 10mm"><span class="num">13</span>Resolução de problemas</h2>
+  <div class="faq">
+    <h4>“Password incorreta. Se é a tua primeira vez a entrar, usa a password por omissão…”</h4>
+    <p>Se já acedeu anteriormente, utilize a sua palavra-passe <strong>pessoal</strong> (e não a inicial). Confirme que o email está no formato <code>nome.apelido@colegio-ramalhao.com</code>, sem espaços. Em caso de esquecimento da palavra-passe, contacte o Departamento de Programação para a repor.</p>
+
+    <h4>Uma turma de que sou DT não consta do Painel DT</h4>
+    <p>Aceda a <em>Turmas que leciono › Gerir seleção</em>, assinale <em>Sou DT desta turma</em> e guarde (capítulo 4). Se a confirmação for recusada, solicite à administração a associação à turma.</p>
+
+    <h4>Após a entrada, sou sempre encaminhado para a seleção de turmas</h4>
+    <p>É necessário ter pelo menos uma turma selecionada. Assinale as turmas que leciona e carregue em Guardar.</p>
+
+    <h4>“Não tens acesso a esta turma” / a ficha do aluno não está completa</h4>
+    <p>Apenas são acessíveis as turmas selecionadas ou de que é DT. A ficha completa (encarregados, reuniões, etc.) é exclusiva do DT da turma.</p>
+
+    <h4>A importação indica “Não encontrei notas aqui”</h4>
+    <p>A folha deve ter uma linha de títulos com os alunos e, por disciplina, uma coluna “Nota Final” (secção 8.2). Confirme também a ligação à internet.</p>
+
+    <h4>Alguns alunos surgem como “não encontrados” na importação</h4>
+    <p>O nome no Excel não corresponde ao registado na plataforma. Corrija o nome no ficheiro e repita a importação, ou lance essas classificações em <em>Editar notas</em>.</p>
+
+    <h4>“Relatórios por aluno” não abre</h4>
+    <p>Mantenha ativo <strong>apenas um</strong> momento nos filtros e permita pop-ups para este site.</p>
+
+    <h4>A página parece desatualizada ou não carrega</h4>
+    <p>Atualize com <strong>Ctrl+F5</strong> (ou feche e volte a abrir a aplicação instalada). Verifique a ligação à internet.</p>
+  </div>
+</section>
+
+<!-- ============================ 14 ============================ -->
+<section class="capitulo">
+  <h2><span class="num">14</span>Boas práticas e proteção de dados</h2>
+  <p class="intro">A plataforma contém dados pessoais de alunos e famílias, protegidos pelo RGPD. Cada professor é responsável pela utilização que deles faz.</p>
+  <ul>
+    <li><strong>Termine a sessão</strong> (<span class="ui">Sair</span>) sempre que utilizar um computador partilhado ou da escola.</li>
+    <li><strong>Não partilhe</strong> a palavra-passe nem deixe o computador desbloqueado com a aplicação aberta.</li>
+    <li><strong>Utilize Bcc</strong> nos emails dirigidos a vários encarregados de educação.</li>
+    <li><strong>Exporte apenas o necessário.</strong> PDFs e apresentações com classificações e comentários devem ser guardados em locais seguros da escola e eliminados de computadores pessoais quando deixarem de ser necessários.</li>
+    <li><strong>Redija registos objetivos</strong> no acompanhamento e nos comentários: factos, datas e decisões — os encarregados de educação podem solicitar acesso a estes dados.</li>
+    <li><strong>Reveja antes de guardar</strong> uma importação: confirme o momento de avaliação e os avisos apresentados.</li>
+  </ul>
+
+  <div class="caixa ok" style="margin-top: 8mm">
+    <b>Apoio</b>
+    <p>Para esclarecimento de dúvidas, sugestões ou problemas de acesso, contacte o <strong>Departamento de Programação</strong> do colégio. Ao reportar um problema, indique a página em que se encontrava, a operação que tentou realizar e a mensagem apresentada (uma captura de ecrã é particularmente útil).</p>
+  </div>
+</section>
+
+</body>
+</html>
